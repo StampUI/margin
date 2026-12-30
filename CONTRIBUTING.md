@@ -4,7 +4,7 @@ Thanks for helping. Margin is small on purpose, so open an issue before a large 
 
 ## Setup
 
-You need macOS 14+ and Xcode 16+ (Swift 6 toolchain).
+You need macOS 14+ and Xcode 16+ (Swift 6 toolchain). Install the full Xcode app; the Command Line Tools alone are not enough. Plain `swift build` and `swift test` are all you need, with no extra setup.
 
 ```sh
 swift build
@@ -12,6 +12,10 @@ swift test
 MARGIN_DEMO=1 swift run   # sample data, nothing is read from or written to your disk
 ./scripts/build-app.sh --install
 ```
+
+`swift test` runs the unit tests in `Tests/MarginCoreTests`. Run one group with `swift test --filter QuickAddTests`. Each ad hoc rebuild of the app needs Accessibility granted again (see the README).
+
+`scripts/release.sh` is for maintainers. It needs a Developer ID certificate; `scripts/release.sh --dry-run` shows what it would check.
 
 ## Layout
 

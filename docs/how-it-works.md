@@ -14,6 +14,12 @@ Source: [ClockTrigger.swift](../Sources/Margin/ClockTrigger.swift)
 
 The shortcut uses a Carbon hotkey ([HotKey.swift](../Sources/Margin/HotKey.swift)), which needs no permission.
 
+## Finding the tools
+
+Source: [Support.swift](../Sources/Margin/Support.swift)
+
+An app opened from the Finder gets a short `PATH`. So once per launch Margin starts your login shell (`$SHELL -lic`) and prints its `PATH`, then adds the usual folders (`~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin` and a few more). `claude`, `codex` and `agy` are looked up there. Margin starts them with your environment, minus `CLAUDE*`, `ANTHROPIC_*`, `OPENAI_*` and `CODEX_*` variables, so a job never bills an API key by surprise.
+
 ## Quota
 
 Sources: [UsageStore.swift](../Sources/Margin/UsageStore.swift), [Usage.swift](../Sources/MarginCore/Usage.swift)
@@ -106,4 +112,4 @@ Source: [ActivityStore.swift](../Sources/Margin/ActivityStore.swift), [Activity.
 
 Source: [Support.swift](../Sources/Margin/Support.swift)
 
-JSON files in `~/Library/Application Support/Margin`: `tasks.json`, `activity.json`, `agent-scan.json`, `accounts.json`, `account-names.json`, `reminders.json`. A file Margin cannot read is moved aside (`.unreadable-<time>`) instead of overwritten. With `MARGIN_DEMO=1` nothing is read or written there.
+JSON files in `~/Library/Application Support/Margin`: `tasks.json`, `activity.json`, `agent-scan.json`, `accounts.json`, `account-names.json`, `drafts.json`, `reminders.json`. A file Margin cannot read is moved aside (`.unreadable-<time>`) instead of overwritten. With `MARGIN_DEMO=1` nothing is read or written there.

@@ -2,7 +2,9 @@
 
 All notable changes go here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased
+## [Unreleased]
+
+## [0.1.0] - Unreleased
 
 First version. Not released yet.
 
@@ -23,3 +25,6 @@ First version. Not released yet.
 - A first window that asks for permissions in one go and opens Margin at login.
 - Optional sync with an Apple Reminders list, for iPhone.
 - Sections can be hidden and reordered.
+
+[Unreleased]: https://github.com/StampUI/margin/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/StampUI/margin/releases/tag/v0.1.0

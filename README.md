@@ -43,7 +43,7 @@ Sections can be hidden and reordered. The panel follows the light or dark appear
 
 ## Install
 
-Build from source for now. You need macOS 14+ and Xcode 16+.
+Build from source today. You need macOS 14+ and Xcode 16+. The full Xcode app, not only the Command Line Tools.
 
 ```sh
 git clone https://github.com/StampUI/margin.git
@@ -51,7 +51,16 @@ cd margin
 ./scripts/build-app.sh --install
 ```
 
-Signed downloads are coming. Until then the app is not notarized.
+This builds `dist/Margin.app`, copies it to `/Applications` and opens it. Leave out `--install` to only build.
+
+### Unsigned build
+
+There is no Developer ID certificate yet, so the app is ad hoc signed and not notarized.
+
+- If macOS blocks it, open System Settings, Privacy and Security, and click **Open Anyway**. On macOS 15 and later this is the only way; right-click Open no longer skips the check.
+- macOS ties the Accessibility grant to the signature. After each ad hoc rebuild, grant it again: remove Margin from the Accessibility list in System Settings and add it back.
+
+Signed and notarized downloads, and a Homebrew cask, come once there is a Developer ID.
 
 ## Quick add
 

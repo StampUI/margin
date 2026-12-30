@@ -1,6 +1,24 @@
 # Privacy
 
-Margin has no account, no server, no analytics and no telemetry. It makes no network requests of its own.
+Margin has no account, no server, no analytics and no telemetry.
+
+## Network
+
+Margin's own process makes no network requests. It does start command line tools you installed yourself, and those talk to their own vendors under your own login:
+
+| Tool | What Margin asks | How often |
+| --- | --- | --- |
+| `claude` | `claude -p "/usage"`, for quota, once per signed-in Claude Code folder | Quota check |
+| `codex` | `codex app-server`, for account and quota | Quota check |
+| `agy` | `agy -p "/usage"`, for quota | Quota check |
+| `claude` | `claude agents --json`, for sessions waiting for you | Every 30 seconds, and when the panel opens. Off in settings |
+| `claude` or `codex` | The job you typed in the composer | Only when you send one |
+
+A quota check runs every 15 minutes, when you open the panel (at most once every 3 minutes), and after a composer job.
+
+A tool that is not installed is never started. What each tool sends is up to its vendor.
+
+To find these tools, Margin reads your `PATH` once per launch by starting your login shell (`$SHELL -lic`) and printing it. Your shell's startup files run as they do in a new terminal window.
 
 ## Where data lives
 
@@ -16,7 +34,9 @@ JSON files in `~/Library/Application Support/Margin` (folder mode 700):
 | `drafts.json` | Text you parked, until you use or delete it. Once put back it goes after an hour |
 | `reminders.json` | Which task belongs to which reminder. Only if you turn on the Reminders sync |
 
-Settings are in the app's normal macOS preferences.
+If a file cannot be read, Margin moves it aside as `<name>.unreadable-<time>` in the same folder instead of overwriting it.
+
+Settings are in the app's normal macOS preferences (`com.stampui.margin`).
 
 ## What Margin reads
 
