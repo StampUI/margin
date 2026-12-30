@@ -3,7 +3,7 @@ import SwiftUI
 
 struct ActivityView: View {
     @ObservedObject var store: ActivityStore
-    @AppStorage("activityMode") private var mode = "apps"
+    @AppStorage("activityMode", store: appDefaults) private var mode = "apps"
     @State private var hovered: Spot?
     @ObservedObject private var icons = AppIcons.shared
     @Environment(\.revealed) private var revealed

@@ -3,7 +3,7 @@ import Combine
 import SwiftUI
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemValidation {
     private let model = AppModel()
     private let clock = ClockTrigger()
     private let hotKey = HotKey(id: 1)
@@ -16,7 +16,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if isDemo, let path = ProcessInfo.processInfo.environment["MARGIN_SNAPSHOT"] { return Snapshot.write(model, to: path) }
+        NSApp.mainMenu = Self.menu()
         DispatchQueue.global(qos: .utility).async { _ = Shell.path }
+        watchTheDay()
+        model.sessions.$waiting.map(\.count).removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] in self?.mark($0) }.store(in: &bag)
+        if Env.headless {
+            // Stores and timers run; nothing is shown, registered or asked for.
+            Privacy.shared.start()
+            if appDefaults.bool(forKey: "launched") { model.usage.refresh() }
+            appDefaults.set(true, forKey: "launched")
+            return
+        }
         AppIcons.shared.warm(model.activity.log.topApps().map(\.app))
         panel = PanelController(model: model)
         model.openSettings = { [weak self] in self?.showSettings() }
@@ -39,20 +49,55 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         preferences.$parkShortcut.sink { [weak self] in self?.parkKey.set($0) }.store(in: &bag)
         preferences.$menuBarIcon.sink { [weak self] in self?.setStatusItem($0) }.store(in: &bag)
 
-        model.sessions.$waiting.map(\.count).removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] in self?.mark($0) }.store(in: &bag)
-
-        let first = !UserDefaults.standard.bool(forKey: "launched")
-        UserDefaults.standard.set(true, forKey: "launched")
-        if isDemo { DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { self.panel.open() } } else if !UserDefaults.standard.bool(forKey: "welcomed") {
-            // On from the start, with its switch in the same window: a panel that is gone after a restart is a forgotten panel.
-            if !preferences.launchAtLogin { preferences.launchAtLogin = true }
-            showWelcome()
+        let first = !appDefaults.bool(forKey: "launched")
+        if isDemo { DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { self.panel.open() } } else {
+            appDefaults.set(true, forKey: "launched")
+            if !appDefaults.bool(forKey: "welcomed") { showWelcome() }
         }
         if !first { model.usage.refresh() }
     }
 
+    /// A new day, a new time zone or a wake from sleep: what the panel says about "today" is stale.
+    private func watchTheDay() {
+        let center = NotificationCenter.default
+        for name in [Notification.Name.NSCalendarDayChanged, .NSSystemTimeZoneDidChange] {
+            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.model.dayChanged() } }
+        }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.model.dayChanged() }
+        }
+    }
+
+    /// Hidden, as Margin has no menu bar of its own, yet it gives text fields Cut, Copy, Paste, Select All and Undo.
+    private static func menu() -> NSMenu {
+        let main = NSMenu()
+        let app = NSMenu(title: "Margin")
+        app.addItem(withTitle: "Quit Margin", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let edit = NSMenu(title: "Edit")
+        edit.addItem(withTitle: "Undo", action: #selector(AppDelegate.undo(_:)), keyEquivalent: "z")
+        edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
+        edit.addItem(.separator())
+        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        for menu in [app, edit] {
+            let item = NSMenuItem(title: menu.title, action: nil, keyEquivalent: "")
+            item.submenu = menu
+            main.addItem(item)
+        }
+        return main
+    }
+
+    /// The end of the responder chain: ⌘Z reaches here only when no text field took it, and undoes the last task change.
+    @objc func undo(_ sender: Any?) { model.tasks.undo() }
+
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        menuItem.action == #selector(AppDelegate.undo(_:)) ? model.tasks.canUndo : true
+    }
+
     /// Opening Margin again from Finder or Raycast shows the panel, so it is reachable even with every trigger off.
-    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool { panel.open(); return false }
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool { panel?.open(); return false }
 
     func applicationWillTerminate(_ notification: Notification) {
         model.focus.stop()
@@ -92,8 +137,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showWelcome() {
         let window = NSWindow(contentViewController: NSHostingController(rootView: WelcomeView(model: model) { [weak self] in
-            UserDefaults.standard.set(true, forKey: "welcomed")
-            self?.welcome?.close(); self?.welcome = nil
+            self?.welcome?.close()
             self?.panel.open()
         }))
         window.styleMask = [.titled, .closable, .fullSizeContentView]
@@ -103,6 +147,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.isMovableByWindowBackground = true
         window.isReleasedWhenClosed = false
         window.appearance = Preferences.shared.appearance.appearance
+        window.delegate = self
         window.center()
         welcome = window
         NSApp.activate(ignoringOtherApps: true)
@@ -118,14 +163,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             window.title = "Margin"
             window.styleMask = [.titled, .closable, .miniaturizable]
             window.isReleasedWhenClosed = false
+            window.delegate = self
             window.center()
             settings = window
         }
         NSApp.activate(ignoringOtherApps: true)
         settings?.makeKeyAndOrderFront(nil)
     }
+
+    /// Closing either window by any means lets it go. Closing Welcome, even with the red button, counts as seen.
+    func windowWillClose(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow else { return }
+        if window === welcome {
+            if !isDemo { appDefaults.set(true, forKey: "welcomed") }
+            welcome = nil
+        } else if window === settings {
+            settings = nil
+        }
+    }
 }
 
+if Env.headless, Env.home == nil || Env.defaultsSuite == nil {
+    FileHandle.standardError.write(Data("Headless mode needs MARGIN_HOME (a folder for Margin's files) and MARGIN_DEFAULTS (a preferences suite name).\n".utf8))
+    exit(2)
+}
 let delegate = MainActor.assumeIsolated { AppDelegate() }
 NSApplication.shared.setActivationPolicy(.accessory)
 NSApplication.shared.delegate = delegate

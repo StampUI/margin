@@ -1,13 +1,52 @@
 import AppKit
 import MarginCore
+import os
 
 /// `MARGIN_DEMO=1` fills the panel with sample data and never touches the user's own. Used for screenshots.
 let isDemo = ProcessInfo.processInfo.environment["MARGIN_DEMO"] == "1"
 
+/// Overrides read from the environment, for tests and measurements that must leave the user's own data alone.
+///
+///     MARGIN_HEADLESS=1 MARGIN_HOME=/tmp/m MARGIN_DEFAULTS=margin.test .build/debug/Margin
+///
+/// Headless runs every store and timer with no window, menu bar item, hotkey, calendar or notification.
+enum Env {
+    private static let values = ProcessInfo.processInfo.environment
+    /// Replaces ~/Library/Application Support/Margin.
+    static let home: URL? = values["MARGIN_HOME"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true) }
+    /// A UserDefaults suite that replaces the app's own preferences.
+    static let defaultsSuite: String? = values["MARGIN_DEFAULTS"].flatMap { $0.isEmpty ? nil : $0 }
+    static let headless = values["MARGIN_HEADLESS"] == "1"
+    /// Where ~/.claude*, ~/.codex* and friends are looked for. Headless runs look in MARGIN_HOME/home instead.
+    static let userHome: URL = headless ? (home ?? URL(fileURLWithPath: NSTemporaryDirectory())).appendingPathComponent("home", isDirectory: true)
+                                        : FileManager.default.homeDirectoryForCurrentUser
+}
+
+/// Preferences and small state. Demo and test runs get a suite of their own.
+let appDefaults: UserDefaults = isDemo ? UserDefaults(suiteName: "com.stampui.margin.demo")!
+    : Env.defaultsSuite.flatMap { UserDefaults(suiteName: $0) } ?? .standard
+
+enum AppInfo {
+    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev" }
+}
+
+/// The last thing that went wrong with Margin's files, shown as one quiet line in the panel.
+@MainActor
+final class DiskStatus: ObservableObject {
+    static let shared = DiskStatus()
+    @Published var problem: String?
+    /// The file the problem belongs to, so its next good save clears it.
+    fileprivate var file: String?
+
+    fileprivate func set(_ problem: String, for file: String) { self.problem = problem; self.file = file }
+    fileprivate func cleared(_ file: String) { if self.file == file, problem != nil { problem = nil; self.file = nil } }
+}
+
 enum Disk {
+    private static let log = Logger(subsystem: "com.stampui.margin", category: "disk")
+
     static let folder: URL = {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        let url = base.appendingPathComponent("Margin", isDirectory: true)
+        let url = Env.home ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Margin", isDirectory: true)
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         return url
     }()
@@ -18,12 +57,50 @@ enum Disk {
         // Never overwrite a file we failed to understand: set it aside first.
         let aside = folder.appendingPathComponent(name + ".unreadable-\(Int(Date().timeIntervalSince1970))")
         try? FileManager.default.moveItem(at: folder.appendingPathComponent(name), to: aside)
+        log.error("Could not read \(name, privacy: .public). Moved it to \(aside.lastPathComponent, privacy: .public)")
+        prune(name)
+        report("\(name) could not be read. A copy is kept next to it.", for: name)
         return nil
     }
 
     static func save<T: Encodable>(_ value: T, _ name: String) {
-        guard !isDemo, let data = try? JSONEncoder().encode(value) else { return }
-        try? data.write(to: folder.appendingPathComponent(name), options: .atomic)
+        guard !isDemo else { return }
+        do {
+            try JSONEncoder().encode(value).write(to: folder.appendingPathComponent(name), options: .atomic)
+            onMain { DiskStatus.shared.cleared(name) }
+        } catch {
+            log.error("Could not save \(name, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            report("Margin could not save your \(noun(name)). Is the disk full?", for: name)
+        }
+    }
+
+    /// Keeps the three newest unreadable copies of a file.
+    private static func prune(_ name: String) {
+        let prefix = name + ".unreadable-", files = FileManager.default
+        let copies = ((try? files.contentsOfDirectory(atPath: folder.path)) ?? []).filter { $0.hasPrefix(prefix) }
+            .sorted { (Int($0.dropFirst(prefix.count)) ?? 0) > (Int($1.dropFirst(prefix.count)) ?? 0) }
+        for old in copies.dropFirst(3) { try? files.removeItem(at: folder.appendingPathComponent(old)) }
+    }
+
+    private static func noun(_ name: String) -> String {
+        switch name {
+        case "tasks.json": "tasks"
+        case "drafts.json": "parked text"
+        default: "data"
+        }
+    }
+
+    /// Caches that are simply rebuilt stay out of the panel.
+    private static let quiet: Set<String> = ["agent-scan.json", "accounts.json"]
+
+    private static func report(_ problem: String, for name: String) {
+        guard !quiet.contains(name) else { return }
+        onMain { DiskStatus.shared.set(problem, for: name) }
+    }
+
+    /// Loads and saves happen on any thread; the status lives on the main one.
+    private static func onMain(_ body: @escaping @MainActor () -> Void) {
+        if Thread.isMainThread { MainActor.assumeIsolated(body) } else { DispatchQueue.main.async { MainActor.assumeIsolated(body) } }
     }
 }
 
@@ -66,6 +143,8 @@ enum Shell {
             !key.hasPrefix("CLAUDE") && !key.hasPrefix("ANTHROPIC_") && !key.hasPrefix("OPENAI_") && !key.hasPrefix("CODEX_")
         }
         env["PATH"] = path
+        // Headless measurements keep the tools away from the user's own logins too.
+        if Env.headless { env["HOME"] = Env.userHome.path }
         if let home { env[provider == .codex ? "CODEX_HOME" : "CLAUDE_CONFIG_DIR"] = home }
         return env
     }

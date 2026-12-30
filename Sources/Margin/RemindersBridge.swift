@@ -16,7 +16,7 @@ final class RemindersBridge: ObservableObject {
 
     init(store: EKEventStore, tasks: TaskStore) {
         self.store = store; self.tasks = tasks
-        guard !isDemo else { return }
+        guard !isDemo, !Env.headless else { return }
         NotificationCenter.default.publisher(for: .EKEventStoreChanged, object: store).map { _ in () }
             .merge(with: tasks.$tasks.map { _ in () })
             .debounce(for: .seconds(1), scheduler: DispatchQueue.main)

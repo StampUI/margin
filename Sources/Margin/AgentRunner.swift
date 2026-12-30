@@ -4,7 +4,7 @@ import UserNotifications
 
 enum Notify {
     static func send(_ title: String, _ body: String) {
-        guard !isDemo, Bundle.main.bundleIdentifier != nil else { return }
+        guard !isDemo, !Env.headless, Bundle.main.bundleIdentifier != nil else { return }
         let center = UNUserNotificationCenter.current()
         center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
             guard granted else { return }
@@ -44,7 +44,7 @@ final class AgentRunner: ObservableObject {
     @Published private(set) var lastPrompt = ""
     @Published private(set) var usedAccount: String?
     @Published private(set) var recentFolders: [URL] = []
-    @Published var folder: URL? { didSet { if folder != oldValue { session = nil; if !isDemo { UserDefaults.standard.set(folder?.path, forKey: "agentFolder") } } } }
+    @Published var folder: URL? { didSet { if folder != oldValue { session = nil; if !isDemo { appDefaults.set(folder?.path, forKey: "agentFolder") } } } }
     /// `nil` picks the account with the most room left.
     @Published var accountID: String? { didSet { session = nil } }
     @Published var access: AgentAccess = .edit
@@ -71,7 +71,7 @@ final class AgentRunner: ObservableObject {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.trace(job) }
         }
         #endif
-        if let path = UserDefaults.standard.string(forKey: "agentFolder"), FileManager.default.fileExists(atPath: path) { folder = URL(fileURLWithPath: path) }
+        if let path = appDefaults.string(forKey: "agentFolder"), FileManager.default.fileExists(atPath: path) { folder = URL(fileURLWithPath: path) }
     }
 
     #if DEBUG
@@ -95,7 +95,7 @@ final class AgentRunner: ObservableObject {
 
     /// Folders the user already works in with Claude Code, most recent first.
     nonisolated private static func findFolders() -> [URL] {
-        let home = NSHomeDirectory(), files = FileManager.default
+        let home = Env.userHome.path, files = FileManager.default
         var latest: [String: Date] = [:]
         for name in ((try? files.contentsOfDirectory(atPath: home)) ?? []) where name.hasPrefix(".claude") {
             let config = name == ".claude" ? "\(home)/.claude.json" : "\(home)/\(name)/.claude.json"

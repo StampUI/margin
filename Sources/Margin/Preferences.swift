@@ -49,7 +49,7 @@ enum ParkShortcut: String, CaseIterable, Identifiable {
 @MainActor
 final class Preferences: ObservableObject {
     static let shared = Preferences()
-    private let store = isDemo ? UserDefaults(suiteName: "com.stampui.margin.demo")! : .standard
+    private let store = appDefaults
 
     @Published var openOnClick: Bool { didSet { store.set(openOnClick, forKey: "openOnClick") } }
     @Published var openOnHover: Bool { didSet { store.set(openOnHover, forKey: "openOnHover") } }

@@ -10,8 +10,8 @@ import SwiftUI
 final class Privacy: ObservableObject {
     static let shared = Privacy()
 
-    @Published private var manual = UserDefaults.standard.bool(forKey: "privacyAll") && !isDemo { didSet { if !isDemo { UserDefaults.standard.set(manual, forKey: "privacyAll") } } }
-    @Published private var marked = Set(isDemo ? [] : UserDefaults.standard.stringArray(forKey: "privacyMarked") ?? []) { didSet { if !isDemo { UserDefaults.standard.set(Array(marked), forKey: "privacyMarked") } } }
+    @Published private var manual = appDefaults.bool(forKey: "privacyAll") && !isDemo { didSet { if !isDemo { appDefaults.set(manual, forKey: "privacyAll") } } }
+    @Published private var marked = Set(isDemo ? [] : appDefaults.stringArray(forKey: "privacyMarked") ?? []) { didSet { if !isDemo { appDefaults.set(Array(marked), forKey: "privacyMarked") } } }
     @Published private var peeked = Set<String>()
     @Published private(set) var inCall = false
     /// The user asked to see everything during this call.

@@ -85,7 +85,7 @@ enum UsageReader {
 
     /// Every folder that works as a CLAUDE_CONFIG_DIR: `~/.claude` and any sibling holding a signed-in config.
     static func claudeHomes() -> [(home: String?, config: URL)] {
-        let root = FileManager.default.homeDirectoryForCurrentUser
+        let root = Env.userHome
         let siblings = ((try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? [])
             .filter { $0.hasPrefix(".claude") }.sorted()
             .map { root.appendingPathComponent($0) }
@@ -129,7 +129,7 @@ enum UsageReader {
 
     private static func codexHomes() -> [String?] {
         guard Shell.codex != nil else { return [] }
-        let root = NSHomeDirectory()
+        let root = Env.userHome.path
         let homes = ((try? FileManager.default.contentsOfDirectory(atPath: root)) ?? []).filter { $0.hasPrefix(".codex") }.sorted()
             .map { root + "/" + $0 }.filter { FileManager.default.fileExists(atPath: $0 + "/auth.json") }
         return homes.map { $0 == root + "/.codex" ? nil : $0 }

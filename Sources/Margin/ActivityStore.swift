@@ -66,7 +66,7 @@ enum AgentScan {
     struct Entry: Codable { var offset: Int; var hours: [String: Int] }
 
     static func run() -> WeekGrid {
-        let now = Date(), cutoff = now.addingTimeInterval(-7 * 86_400), root = NSHomeDirectory(), files = FileManager.default
+        let now = Date(), cutoff = now.addingTimeInterval(-7 * 86_400), root = Env.userHome.path, files = FileManager.default
         var cache = Disk.load([String: Entry].self, "agent-scan.json") ?? [:]
         let homes = (try? files.contentsOfDirectory(atPath: root)) ?? []
         let roots = homes.filter { $0.hasPrefix(".claude") }.map { "\(root)/\($0)/projects" } + homes.filter { $0.hasPrefix(".codex") }.map { "\(root)/\($0)/sessions" }

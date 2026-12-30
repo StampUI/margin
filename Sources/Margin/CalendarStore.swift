@@ -24,6 +24,8 @@ final class CalendarStore: ObservableObject {
 
     init() {
         if isDemo { events = Demo.events; return }
+        // Headless measurements never touch the calendar or ask for access.
+        if Env.headless { return }
         NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: store, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.reload() }
         }
@@ -45,7 +47,7 @@ final class CalendarStore: ObservableObject {
     }
 
     func reload() {
-        guard !isDemo else { return }
+        guard !isDemo, !Env.headless else { return }
         needsAccess = EKEventStore.authorizationStatus(for: .event) != .fullAccess
         let calendar = Calendar.current, now = Date(), today = calendar.startOfDay(for: now)
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: today)!

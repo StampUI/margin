@@ -17,6 +17,8 @@ final class AppModel: ObservableObject {
     /// Bumped to move the keyboard into "Add a task".
     @Published var addRequest = 0
     @Published var needsTrust = false
+    /// Bumped when the date, the time zone or the Mac's sleep changes what "today" means. Views that show the day can read it.
+    @Published var today = Date()
     var openSettings: () -> Void = {}
     var close: () -> Void = {}
 
@@ -32,5 +34,13 @@ final class AppModel: ObservableObject {
         calendar.reload(); usage.refresh(); activity.refresh(); agent.loadFolders()
         sessions.refresh(); drafts.tidy(); reminders.sync(); tasks.beginTurn()
         needsTrust = !isDemo && Preferences.shared.openOnClick && !ClockTrigger.isTrusted
+    }
+
+    /// A new day began, the time zone changed, or the Mac woke up.
+    func dayChanged() {
+        if !Env.headless { calendar.reload() }
+        tasks.beginTurn()
+        sessions.refresh()
+        today = Date()
     }
 }

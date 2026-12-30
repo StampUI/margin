@@ -93,7 +93,19 @@ final class TaskStore: ObservableObject {
 
     func deleteStep(_ id: UUID, _ step: UUID) { edit(id, "Deleted") { $0.steps.removeAll { $0.id == step } } }
 
+    /// Moves the due date of several tasks to `day` as one undo step.
+    /// Hook for keyboard and drag moves; keeps the time of day out (dates are whole days).
+    func moveDue(_ ids: [UUID], to day: Date) {
+        let start = Calendar.current.startOfDay(for: day), set = Set(ids)
+        guard tasks.contains(where: { set.contains($0.id) }) else { return }
+        change("Moved") { tasks in
+            for index in tasks.indices where set.contains(tasks[index].id) { tasks[index].due = start; tasks[index].touchedAt = Date() }
+        }
+    }
+
     func addFocus(_ id: UUID, seconds: Double) { edit(id) { $0.focusSeconds += seconds } }
+
+    var canUndo: Bool { !history.isEmpty }
 
     func undo() {
         guard let last = history.popLast() else { return }

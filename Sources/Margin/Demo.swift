@@ -3,7 +3,16 @@ import MarginCore
 import SwiftUI
 
 enum Demo {
-    static let now = Date()
+    /// `MARGIN_NOW=2026-12-31T18:30:00` draws the panel at another time of day, in the local time zone.
+    static let now: Date = {
+        guard let text = ProcessInfo.processInfo.environment["MARGIN_NOW"] else { return Date() }
+        let format = ISO8601DateFormatter()
+        format.formatOptions = [.withFullDate, .withFullTime]
+        if let date = format.date(from: text) { return date }
+        format.timeZone = .current
+        format.formatOptions = [.withFullDate, .withTime, .withColonSeparatorInTime, .withDashSeparatorInDate]
+        return format.date(from: text) ?? Date()
+    }()
     static func ago(_ days: Double) -> Date { now.addingTimeInterval(-days * 86_400) }
     static func at(_ minutes: Double) -> Date { now.addingTimeInterval(minutes * 60) }
 
@@ -83,8 +92,9 @@ enum Snapshot {
         let canvas = NSSize(width: size[0], height: size[1])
         // Wide snapshots also get a menu bar, to show where the panel comes from.
         let bar: CGFloat = canvas.width > 800 ? 34 : 0
-        // MARGIN_VIEW=welcome draws the first window on its own.
+        // MARGIN_VIEW=welcome draws the first window on its own, MARGIN_VIEW=mark the menu bar mark.
         if ProcessInfo.processInfo.environment["MARGIN_VIEW"] == "welcome" { return welcome(model, to: path) }
+        if ProcessInfo.processInfo.environment["MARGIN_VIEW"] == "mark" { MarkSnapshot.write(to: path); exit(0) }
         let panel = NSRect(x: canvas.width - PanelController.width, y: 0, width: PanelController.width, height: canvas.height - bar)
         model.isOpen = true
         let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: -20_000, y: -20_000), size: panel.size), styleMask: .borderless, backing: .buffered, defer: false)
@@ -93,6 +103,8 @@ enum Snapshot {
         for part in (ProcessInfo.processInfo.environment["MARGIN_BLUR"] ?? "").split(separator: ",").map(String.init) {
             if part == "all" { Privacy.shared.toggleAll() } else if let section = PanelSection(rawValue: part) { Privacy.shared.toggle(section) }
         }
+        // MARGIN_PROBLEM=1 shows the line Margin draws when it cannot save or read a file.
+        if ProcessInfo.processInfo.environment["MARGIN_PROBLEM"] == "1" { DiskStatus.shared.problem = "Margin could not save your tasks. Is the disk full?" }
         // MARGIN_THEME=light draws the light panel.
         let light = ProcessInfo.processInfo.environment["MARGIN_THEME"] == "light"
         window.appearance = NSAppearance(named: light ? .aqua : .darkAqua)

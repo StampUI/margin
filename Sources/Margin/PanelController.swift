@@ -4,6 +4,28 @@ import SwiftUI
 
 private final class GlassPanel: NSPanel {
     override var canBecomeKey: Bool { true }
+
+    /// A text field being edited keeps ⌘Z and ⇧⌘Z for its own typing.
+    private var editing: Bool { firstResponder is NSText }
+
+    // NSWindow answers undo: itself, which would stop ⌘Z here. Outside a text field it goes on to the app delegate,
+    // the end of the responder chain, which undoes the last task change.
+    @objc func undo(_ sender: Any?) {
+        if editing { undoManager?.undo() } else { NSApp.sendAction(#selector(undo(_:)), to: NSApp.delegate, from: sender) }
+    }
+
+    @objc func redo(_ sender: Any?) { if editing { undoManager?.redo() } }
+
+    override func validateUserInterfaceItem(_ item: NSValidatedUserInterfaceItem) -> Bool {
+        switch item.action {
+        case #selector(undo(_:)):
+            if editing { return undoManager?.canUndo == true }
+            guard let menuItem = item as? NSMenuItem, let app = NSApp.delegate as? NSMenuItemValidation else { return true }
+            return app.validateMenuItem(menuItem)
+        case #selector(redo(_:)): return editing && undoManager?.canRedo == true
+        default: return super.validateUserInterfaceItem(item)
+        }
+    }
 }
 
 /// Flush with the right edge of the screen. Only the left side is an edge, so only it is rounded.
