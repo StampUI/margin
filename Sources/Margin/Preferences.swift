@@ -1,0 +1,75 @@
+import AppKit
+import MarginCore
+import ServiceManagement
+
+enum PanelSection: String, CaseIterable, Codable, Identifiable {
+    case tasks, today, accounts, activity
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .tasks: "Tasks"
+        case .today: "Today"
+        case .accounts: "AI accounts"
+        case .activity: "Activity"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .tasks: "checkmark.circle"
+        case .today: "calendar"
+        case .accounts: "sparkle"
+        case .activity: "square.grid.3x3"
+        }
+    }
+}
+
+enum Shortcut: String, CaseIterable, Identifiable {
+    case optionShiftSpace = "⌥⇧Space", controlOptionSpace = "⌃⌥Space", commandShiftM = "⌘⇧M", none = "Off"
+    var id: String { rawValue }
+}
+
+@MainActor
+final class Preferences: ObservableObject {
+    static let shared = Preferences()
+    private let store = isDemo ? UserDefaults(suiteName: "com.stampui.margin.demo")! : .standard
+
+    @Published var openOnClick: Bool { didSet { store.set(openOnClick, forKey: "openOnClick") } }
+    @Published var openOnHover: Bool { didSet { store.set(openOnHover, forKey: "openOnHover") } }
+    @Published var menuBarIcon: Bool { didSet { store.set(menuBarIcon, forKey: "menuBarIcon") } }
+    @Published var trackApps: Bool { didSet { store.set(trackApps, forKey: "trackApps") } }
+    @Published var agentEnabled: Bool { didSet { store.set(agentEnabled, forKey: "agentEnabled") } }
+    @Published var tint: Double { didSet { store.set(tint, forKey: "tint") } }
+    @Published var focusMinutes: Int { didSet { store.set(focusMinutes, forKey: "focusMinutes") } }
+    @Published var shortcut: Shortcut { didSet { store.set(shortcut.rawValue, forKey: "shortcut") } }
+    @Published var name: String { didSet { store.set(name, forKey: "name") } }
+    @Published var order: [PanelSection] { didSet { store.set(order.map(\.rawValue), forKey: "order") } }
+    @Published var hidden: Set<PanelSection> { didSet { store.set(hidden.map(\.rawValue), forKey: "hidden") } }
+
+    private init() {
+        store.register(defaults: ["openOnClick": true, "openOnHover": false, "menuBarIcon": true, "trackApps": true,
+                                  "agentEnabled": true, "tint": 0.5, "focusMinutes": 25])
+        openOnClick = store.bool(forKey: "openOnClick")
+        openOnHover = store.bool(forKey: "openOnHover")
+        menuBarIcon = store.bool(forKey: "menuBarIcon")
+        trackApps = store.bool(forKey: "trackApps")
+        agentEnabled = store.bool(forKey: "agentEnabled")
+        tint = store.double(forKey: "tint")
+        focusMinutes = store.integer(forKey: "focusMinutes")
+        shortcut = Shortcut(rawValue: store.string(forKey: "shortcut") ?? "") ?? .optionShiftSpace
+        let fullName = isDemo ? "Alex" : NSFullUserName()
+        name = store.string(forKey: "name") ?? fullName.split(separator: " ").first.map(String.init) ?? ""
+        let saved = (store.stringArray(forKey: "order") ?? []).compactMap(PanelSection.init)
+        order = saved + PanelSection.allCases.filter { !saved.contains($0) }
+        hidden = Set((store.stringArray(forKey: "hidden") ?? []).compactMap(PanelSection.init))
+    }
+
+    var visible: [PanelSection] { order.filter { !hidden.contains($0) } }
+
+    var launchAtLogin: Bool {
+        get { SMAppService.mainApp.status == .enabled }
+        set {
+            objectWillChange.send()
+            do { newValue ? try SMAppService.mainApp.register() : try SMAppService.mainApp.unregister() } catch { NSSound.beep() }
+        }
+    }
+}

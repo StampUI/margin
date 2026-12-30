@@ -1,0 +1,143 @@
+import AppKit
+import MarginCore
+
+@MainActor
+final class UsageStore: ObservableObject {
+    @Published private(set) var accounts: [AccountUsage]
+    @Published private(set) var isRefreshing = false
+    @Published private(set) var names: [String: String]
+    private var lastRefresh = Date.distantPast
+    private var timer: Timer?
+
+    init() {
+        accounts = isDemo ? Demo.accounts : Disk.load([AccountUsage].self, "accounts.json") ?? []
+        names = Disk.load([String: String].self, "account-names.json") ?? [:]
+        guard !isDemo else { return }
+        timer = .scheduledTimer(withTimeInterval: 900, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refresh(ifOlderThan: 600) }
+        }
+        timer?.tolerance = 120
+    }
+
+    func name(_ account: AccountUsage) -> String { names[account.id] ?? account.name }
+
+    func rename(_ id: String, _ name: String) {
+        names[id] = name.isEmpty ? nil : name
+        Disk.save(names, "account-names.json")
+    }
+
+    /// The account that can work longest before it hits a limit.
+    func best(for provider: Provider? = nil) -> AccountUsage? {
+        accounts.filter { ($0.provider == provider || provider == nil) && $0.provider != .antigravity && ($0.left() ?? 0) > 0.02 }
+            .max { ($0.left() ?? 0) < ($1.left() ?? 0) }
+    }
+
+    func refresh(ifOlderThan age: TimeInterval = 180) {
+        guard !isDemo, !isRefreshing, Date().timeIntervalSince(lastRefresh) > age else { return }
+        isRefreshing = true
+        let previous = accounts
+        Task {
+            let fresh = await Task.detached(priority: .utility) { await UsageReader.readAll(previous: previous) }.value
+            accounts = fresh
+            Disk.save(fresh, "accounts.json")
+            lastRefresh = Date()
+            isRefreshing = false
+        }
+    }
+}
+
+enum UsageReader {
+    static func readAll(previous: [AccountUsage]) async -> [AccountUsage] {
+        await withTaskGroup(of: (Int, [AccountUsage]).self) { group in
+            group.addTask { (0, await claude()) }
+            for (index, home) in codexHomes().enumerated() { group.addTask { (1 + index, codex(home: home)) } }
+            group.addTask { (99, antigravity()) }
+            var found: [(Int, [AccountUsage])] = []
+            for await item in group { found.append(item) }
+            var accounts = found.sorted { $0.0 < $1.0 }.flatMap(\.1)
+            // Offline or mid-update: keep the last good reading instead of an empty bar.
+            for index in accounts.indices where accounts[index].windows.isEmpty {
+                if let old = previous.first(where: { $0.id == accounts[index].id }) {
+                    accounts[index].windows = old.windows
+                    accounts[index].readAt = old.readAt
+                }
+            }
+            return accounts
+        }
+    }
+
+    // MARK: Claude
+
+    /// Every folder that works as a CLAUDE_CONFIG_DIR: `~/.claude` and any sibling holding a signed-in config.
+    private static func claudeHomes() -> [(home: String?, config: URL)] {
+        let root = FileManager.default.homeDirectoryForCurrentUser
+        let siblings = ((try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? [])
+            .filter { $0.hasPrefix(".claude") }.sorted()
+            .map { root.appendingPathComponent($0) }
+            .filter { FileManager.default.fileExists(atPath: $0.appendingPathComponent(".claude.json").path) }
+        return [(nil, root.appendingPathComponent(".claude.json"))] + siblings.map { ($0.path, $0.appendingPathComponent(".claude.json")) }
+    }
+
+    private static func claude() async -> [AccountUsage] {
+        guard let tool = Shell.claude else { return [] }
+        let accounts = await withTaskGroup(of: (Int, AccountUsage?).self) { group in
+            for (index, entry) in claudeHomes().enumerated() {
+                group.addTask {
+                    guard let before = try? Data(contentsOf: entry.config), UsageParser.claudeProfile(before) != nil else { return (index, nil) }
+                    _ = Shell.capture(tool, ["-p", "/usage", "--output-format", "json", "--no-session-persistence"],
+                                      environment: Shell.environment(for: .claude, home: entry.home))
+                    let after = (try? Data(contentsOf: entry.config)) ?? before
+                    guard let profile = UsageParser.claudeProfile(after) else { return (index, nil) }
+                    let reading = UsageParser.claudeWindows(after)
+                    return (index, AccountUsage(id: "claude/" + profile.key, provider: .claude, name: profile.email, plan: profile.plan,
+                                                home: entry.home, windows: reading?.windows ?? [], readAt: reading?.readAt))
+                }
+            }
+            var all: [(Int, AccountUsage)] = []
+            for await case let (index, account?) in group { all.append((index, account)) }
+            return all.sorted { $0.0 < $1.0 }.map(\.1)
+        }
+        // The same login can live in several folders. Keep the one with the newest reading.
+        var unique: [AccountUsage] = []
+        for account in accounts {
+            if let index = unique.firstIndex(where: { $0.id == account.id }) {
+                if (account.readAt ?? .distantPast) > (unique[index].readAt ?? .distantPast) { unique[index] = account }
+            } else { unique.append(account) }
+        }
+        return unique
+    }
+
+    // MARK: Codex
+
+    private static func codexHomes() -> [String?] {
+        guard Shell.codex != nil else { return [] }
+        let root = NSHomeDirectory()
+        let homes = ((try? FileManager.default.contentsOfDirectory(atPath: root)) ?? []).filter { $0.hasPrefix(".codex") }.sorted()
+            .map { root + "/" + $0 }.filter { FileManager.default.fileExists(atPath: $0 + "/auth.json") }
+        return homes.map { $0 == root + "/.codex" ? nil : $0 }
+    }
+
+    private static func codex(home: String?) -> [AccountUsage] {
+        guard let tool = Shell.codex else { return [] }
+        let output = Shell.capture(tool, ["app-server"], environment: Shell.environment(for: .codex, home: home), input: [
+            #"{"id":1,"method":"initialize","params":{"clientInfo":{"name":"margin","title":"Margin","version":"1.0"}}}"#,
+            #"{"method":"initialized"}"#,
+            #"{"id":2,"method":"account/read","params":{}}"#,
+            #"{"id":3,"method":"account/rateLimits/read"}"#,
+        ], until: { $0.contains("\"id\":2") && $0.contains("\"id\":3") && $0.hasSuffix("\n") })
+        let reading = UsageParser.codex(output)
+        return [AccountUsage(id: "codex/" + (home ?? "default"), provider: .codex, name: reading?.email ?? "Codex", plan: reading?.plan ?? "",
+                             home: home, windows: reading?.windows ?? [], readAt: reading == nil ? nil : Date())]
+    }
+
+    // MARK: Antigravity
+
+    private static func antigravity() -> [AccountUsage] {
+        guard let tool = Shell.antigravity else { return [] }
+        let output = Shell.capture(tool, ["-p", "/usage", "--output-format", "json"], environment: Shell.environment(for: .antigravity, home: nil))
+        return UsageParser.antigravity(output).map { group in
+            let family = group.family.replacingOccurrences(of: " Models", with: "").replacingOccurrences(of: " models", with: "")
+            return AccountUsage(id: "antigravity/" + family, provider: .antigravity, name: family, plan: "Antigravity", windows: group.windows, readAt: Date())
+        }
+    }
+}
