@@ -76,6 +76,7 @@ enum Snapshot {
         // Wide snapshots also get a menu bar, to show where the panel comes from.
         let bar: CGFloat = canvas.width > 800 ? 34 : 0
         let panel = NSRect(x: canvas.width - PanelController.width, y: 0, width: PanelController.width, height: canvas.height - bar)
+        model.isOpen = true
         let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: -20_000, y: -20_000), size: panel.size), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: .darkAqua)
@@ -84,7 +85,7 @@ enum Snapshot {
         window.contentView = host
         host.frame = NSRect(origin: .zero, size: panel.size)
         window.orderFrontRegardless()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
             func bitmap(_ size: NSSize) -> NSBitmapImageRep {
                 let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * 2), pixelsHigh: Int(size.height * 2), bitsPerSample: 8, samplesPerPixel: 4,
                                            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
@@ -94,13 +95,15 @@ enum Snapshot {
             let content = bitmap(panel.size), out = bitmap(canvas)
             host.cacheDisplay(in: host.bounds, to: content)
             NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: out)
+            // MARGIN_DARK=1 checks the worst case: a black window behind the glass.
+            let dark = ProcessInfo.processInfo.environment["MARGIN_DARK"] == "1"
             scene(NSRect(origin: .zero, size: canvas))
             let radius = PanelSurface.radius
             NSGraphicsContext.saveGraphicsState()
             let shadow = NSShadow()
             shadow.shadowColor = .black.withAlphaComponent(0.35); shadow.shadowBlurRadius = 60
             shadow.set()
-            NSColor(red: 0.06, green: 0.085, blue: 0.13, alpha: 0.76).setFill()
+            (dark ? NSColor(white: 0.06, alpha: 1) : NSColor(red: 0.05, green: 0.07, blue: 0.11, alpha: 0.72)).setFill()
             NSBezierPath(roundedRect: NSRect(x: panel.minX, y: 0, width: panel.width + radius, height: panel.height), xRadius: radius, yRadius: radius).fill()
             NSGraphicsContext.restoreGraphicsState()
             content.draw(in: panel, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: false, hints: nil)

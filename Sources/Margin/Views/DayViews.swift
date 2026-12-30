@@ -72,9 +72,17 @@ struct AccountsView: View {
     @ObservedObject var store: UsageStore
     @ObservedObject var agent: AgentRunner
     @State private var expanded: String?
+    @State private var showAll = false
+
+    /// Most room first. Spent and signed-out accounts wait behind "more".
+    private var ranked: [AccountUsage] {
+        store.accounts.enumerated().sorted { (rank($0.element), -$0.offset) > (rank($1.element), -$1.offset) }.map(\.element)
+    }
+    private func rank(_ account: AccountUsage) -> Double { ((account.left() ?? -1) * 100).rounded() }
 
     var body: some View {
         TimelineView(.everyMinute) { _ in
+            let all = ranked, ready = all.filter { ($0.left() ?? 0) > 0.005 }.prefix(4), rest = all.count - ready.count
             VStack(alignment: .leading, spacing: 1) {
                 SectionHeader(section: .accounts) {
                     if store.isRefreshing { ProgressView().controlSize(.mini).scaleEffect(0.7).frame(width: 14, height: 14) }
@@ -83,8 +91,12 @@ struct AccountsView: View {
                 if store.accounts.isEmpty {
                     Text(store.isRefreshing ? "Looking for accounts" : "No Claude Code, Codex or Antigravity found").font(.system(size: 12.5)).foregroundStyle(Ink.tertiary).padding(.horizontal, 8).frame(height: 28)
                 }
-                ForEach(store.accounts) { account in
-                    row(account)
+                ForEach(showAll ? all : Array(ready)) { account in row(account).transition(.opacity) }
+                if rest > 0 {
+                    Button { withAnimation(.snappy(duration: 0.25)) { showAll.toggle() } } label: {
+                        Text(showAll ? "Show less" : "\(rest) more").font(.system(size: 11.5)).foregroundStyle(Ink.tertiary)
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 34).frame(height: 24).contentShape(Rectangle())
+                    }.buttonStyle(.plain)
                 }
             }
         }
@@ -100,7 +112,7 @@ struct AccountsView: View {
                     Text(detail(account)).font(.system(size: 10.5)).monospacedDigit().foregroundStyle(Ink.tertiary).lineLimit(1)
                 }
                 Spacer(minLength: 8)
-                TickBar(value: left ?? 0, color: Ink.of(account.provider)).frame(width: 104, height: 14)
+                TickBar(value: left ?? 0, color: Ink.of(account.provider)).frame(width: 112, height: 15)
                 Text(left.map { "\(Int(($0 * 100).rounded(.down)))%" } ?? "–").font(.system(size: 11.5, weight: .medium)).monospacedDigit()
                     .foregroundStyle((left ?? 0) > 0.1 ? Ink.secondary : Ink.tertiary).frame(width: 34, alignment: .trailing)
             }
@@ -161,17 +173,20 @@ struct AccountsView: View {
 struct ActivityView: View {
     @ObservedObject var store: ActivityStore
     @AppStorage("activityMode") private var mode = "apps"
-    @State private var hovered: (day: Int, hour: Int)?
+    @State private var hovered: Spot?
+    @ObservedObject private var icons = AppIcons.shared
+    @Environment(\.revealed) private var revealed
+    struct Spot: Equatable { var day: Int, hour: Int }
 
     var body: some View {
-        let apps = mode == "apps", grid = apps ? store.log.grid() : store.agentGrid
-        VStack(alignment: .leading, spacing: 8) {
+        let apps = mode == "apps", grid = apps ? store.log.grid(filling: store.screen) : store.agentGrid
+        VStack(alignment: .leading, spacing: 6) {
             SectionHeader(section: .activity) {
                 HStack(spacing: 10) {
                     tab("Apps", "apps"); tab("Agents", "agents")
                 }
             }
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 9) {
                 heatmap(grid, ceiling: apps ? 3_600 : nil)
                 Text(caption(grid, apps: apps)).font(.system(size: 11)).monospacedDigit().foregroundStyle(Ink.tertiary)
                 if apps { topApps }
@@ -186,26 +201,43 @@ struct ActivityView: View {
 
     private func heatmap(_ grid: WeekGrid, ceiling: Double?) -> some View {
         GeometryReader { proxy in
-            let gap: CGFloat = 3, side = (proxy.size.width - gap * 23) / 24
-            Canvas { context, _ in
-                for day in 0..<7 {
-                    for hour in 0..<24 {
-                        let level = grid.level(day: day, hour: hour, ceiling: ceiling)
-                        let path = Path(roundedRect: CGRect(x: CGFloat(hour) * (side + gap), y: CGFloat(day) * (side + gap), width: side, height: side), cornerRadius: 2.5)
-                        context.fill(path, with: .color(level == 0 ? .white.opacity(0.06) : Ink.pink.opacity([0, 0.24, 0.46, 0.72, 1][level])))
-                        if hovered?.day == day, hovered?.hour == hour { context.stroke(path, with: .color(.white.opacity(0.8)), lineWidth: 1) }
-                    }
+            Cells(reveal: revealed ? 1 : 0, grid: grid, ceiling: ceiling, hovered: hovered)
+                .animation(revealed ? .easeOut(duration: 0.85).delay(0.18) : .easeIn(duration: 0.1), value: revealed)
+                .onContinuousHover { phase in
+                    let side = (proxy.size.width + Cells.gap) / 24
+                    if case .active(let point) = phase, (0..<7).contains(Int(point.y / side)), (0..<24).contains(Int(point.x / side)) {
+                        hovered = Spot(day: Int(point.y / side), hour: Int(point.x / side))
+                    } else { hovered = nil }
                 }
-            }
-            .onContinuousHover { phase in
-                if case .active(let point) = phase {
-                    let day = Int(point.y / (side + gap)), hour = Int(point.x / (side + gap))
-                    hovered = (0..<7).contains(day) && (0..<24).contains(hour) ? (day, hour) : nil
-                } else { hovered = nil }
-            }
         }
         .aspectRatio(24.0 / 7.0, contentMode: .fit)
         .accessibilityElement().accessibilityLabel("Last seven days by hour. " + caption(grid, apps: ceiling != nil))
+    }
+
+    /// Lights up in a wave from the oldest corner to now.
+    private struct Cells: View, Animatable {
+        static let gap: CGFloat = 3
+        var reveal: Double
+        var grid: WeekGrid
+        var ceiling: Double?
+        var hovered: Spot?
+        var animatableData: Double { get { reveal } set { reveal = newValue } }
+
+        var body: some View {
+            Canvas { context, size in
+                let gap = Self.gap, side = (size.width - gap * 23) / 24
+                for day in 0..<7 {
+                    for hour in 0..<24 {
+                        let level = grid.level(day: day, hour: hour, ceiling: ceiling)
+                        let arrival = min(1, max(0, reveal * 1.9 - Double(day + hour) / 29 * 0.9))
+                        let path = Path(roundedRect: CGRect(x: CGFloat(hour) * (side + gap), y: CGFloat(day) * (side + gap), width: side, height: side), cornerRadius: 3)
+                        context.fill(path, with: .color(.white.opacity(0.05)))
+                        if level > 0 { context.fill(path, with: .color(Ink.pink.opacity([0, 0.22, 0.45, 0.72, 1][level] * arrival))) }
+                        if hovered == Spot(day: day, hour: hour) { context.fill(path, with: .color(.white.opacity(0.35))) }
+                    }
+                }
+            }
+        }
     }
 
     private func caption(_ grid: WeekGrid, apps: Bool) -> String {
@@ -220,14 +252,14 @@ struct ActivityView: View {
     private func amount(_ value: Double, apps: Bool) -> String { apps ? Format.duration(value) : "\(Int(value).formatted()) steps" }
 
     private var topApps: some View {
-        let top = store.log.topApps(), most = top.first?.seconds ?? 1
+        let top = store.log.topApps().filter { $0.seconds >= 60 }, most = top.first?.seconds ?? 1
         return VStack(spacing: 6) {
             ForEach(top, id: \.app) { entry in
-                let app = AppIcon.app(entry.app)
+                let app = icons[entry.app]
                 HStack(spacing: 8) {
-                    if let icon = app?.icon { Image(nsImage: icon).resizable().frame(width: 16, height: 16) }
+                    if let icon = app?.icon { Image(decorative: icon, scale: 2).resizable().frame(width: 16, height: 16) } else { Color.clear.frame(width: 16, height: 16) }
                     Text(app?.name ?? entry.app.components(separatedBy: ".").last ?? entry.app).font(.system(size: 12)).foregroundStyle(Ink.secondary).lineLimit(1).frame(width: 110, alignment: .leading)
-                    GeometryReader { proxy in Capsule().fill(Ink.pink.opacity(0.75)).frame(width: max(3, proxy.size.width * entry.seconds / most), height: 3).frame(maxHeight: .infinity) }
+                    GeometryReader { proxy in Capsule().fill(LinearGradient(colors: [Ink.pink.opacity(0.35), Ink.pink], startPoint: .leading, endPoint: .trailing)).frame(width: revealed ? max(3, proxy.size.width * entry.seconds / most) : 0, height: 3).animation(.spring(response: 0.8, dampingFraction: 0.95).delay(revealed ? 0.3 : 0), value: revealed).frame(maxHeight: .infinity) }
                     Text(Format.duration(entry.seconds)).font(.system(size: 11)).monospacedDigit().foregroundStyle(Ink.tertiary).frame(width: 48, alignment: .trailing)
                 }.frame(height: 18)
             }

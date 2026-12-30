@@ -39,6 +39,7 @@ final class Preferences: ObservableObject {
     @Published var trackApps: Bool { didSet { store.set(trackApps, forKey: "trackApps") } }
     @Published var agentEnabled: Bool { didSet { store.set(agentEnabled, forKey: "agentEnabled") } }
     @Published var tint: Double { didSet { store.set(tint, forKey: "tint") } }
+    @Published var glow: Double { didSet { store.set(glow, forKey: "glow") } }
     @Published var focusMinutes: Int { didSet { store.set(focusMinutes, forKey: "focusMinutes") } }
     @Published var shortcut: Shortcut { didSet { store.set(shortcut.rawValue, forKey: "shortcut") } }
     @Published var name: String { didSet { store.set(name, forKey: "name") } }
@@ -47,13 +48,14 @@ final class Preferences: ObservableObject {
 
     private init() {
         store.register(defaults: ["openOnClick": true, "openOnHover": false, "menuBarIcon": true, "trackApps": true,
-                                  "agentEnabled": true, "tint": 0.5, "focusMinutes": 25])
+                                  "agentEnabled": true, "tint": 0.5, "glow": 0.8, "focusMinutes": 25])
         openOnClick = store.bool(forKey: "openOnClick")
         openOnHover = store.bool(forKey: "openOnHover")
         menuBarIcon = store.bool(forKey: "menuBarIcon")
         trackApps = store.bool(forKey: "trackApps")
         agentEnabled = store.bool(forKey: "agentEnabled")
         tint = store.double(forKey: "tint")
+        glow = store.double(forKey: "glow")
         focusMinutes = store.integer(forKey: "focusMinutes")
         shortcut = Shortcut(rawValue: store.string(forKey: "shortcut") ?? "") ?? .optionShiftSpace
         let fullName = isDemo ? "Alex" : NSFullUserName()

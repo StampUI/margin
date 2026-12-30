@@ -102,6 +102,22 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(log.topApps(on: now, calendar: calendar).map(\.app), ["b", "a"])
     }
 
+    func testScreenHistoryFillsOnlyBeforeFirstCount() {
+        let power = """
+        2026-12-30 20:30:00 +0000 Notification        \tDisplay is turned on
+        2026-12-30 22:15:00 +0000 Notification        \tDisplay is turned off
+        2026-12-31 08:00:00 +0000 Notification        \tDisplay is turned on
+        """
+        let history = ScreenHistory.grid(from: power, now: now, calendar: calendar)
+        XCTAssertEqual(history.cells[5][20...22].map { $0 }, [1_800, 3_600, 900])
+        XCTAssertEqual(history.cells[6][8...10].map { $0 }, [3_600, 3_600, 0])
+        var log = ActivityLog()
+        log.record(app: "a", seconds: 60, at: calendar.date(byAdding: .hour, value: -2, to: now)!, calendar: calendar)
+        let merged = log.grid(filling: history, now: now, calendar: calendar)
+        XCTAssertEqual(merged.cells[5][21], 3_600)
+        XCTAssertEqual(merged.cells[6][9], 0)
+    }
+
     func testTranscriptScan() {
         let data = Data("""
         {"type":"assistant","timestamp":"2026-12-31T09:12:00.000Z"}

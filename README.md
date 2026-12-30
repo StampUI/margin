@@ -27,8 +27,9 @@ Clicking the menu bar clock normally opens Notification Center. Margin opens a g
 - **Resurfacing.** Overdue and due-today tasks first, then the one task left untouched the longest (7+ days) with an age label like `12d`.
 - **Focus timer** per task, 25 minutes by default. Undo with Cmd+Z.
 - **Today.** Apple Calendar events and due Apple Reminders. A Join button for Zoom, Meet, Teams and Webex links. After the day ends, tomorrow.
+- **Light.** The glass is lit from inside and follows the time of day.
 - **AI accounts.** Every signed-in Claude Code account, Codex and Antigravity, with quota left and reset time.
-- **Activity.** 7 days by 24 hours. Apps (time in front, local only) or Agents (Claude Code and Codex steps per hour).
+- **Activity.** 7 days by 24 hours. Apps (time in front, local only) or Agents (Claude Code and Codex steps per hour). The week before you installed it comes from macOS's own display log, so it is never empty.
 - **Composer.** Pick a folder, an account and an access level, type a small job. You see live status, then the answer.
 
 Sections can be hidden and reordered.

@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         if isDemo, let path = ProcessInfo.processInfo.environment["MARGIN_SNAPSHOT"] { return Snapshot.write(model, to: path) }
         DispatchQueue.global(qos: .utility).async { _ = Shell.path }
+        AppIcons.shared.warm(model.activity.log.topApps().map(\.app))
         panel = PanelController(model: model)
         model.openSettings = { [weak self] in self?.showSettings() }
         model.agent.onFinish = { [weak self] text, ok in

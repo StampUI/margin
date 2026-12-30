@@ -6,6 +6,9 @@ import MarginCore
 final class ActivityStore: ObservableObject {
     @Published private(set) var log: ActivityLog
     @Published private(set) var agentGrid = WeekGrid()
+    /// Display-on time from before Margin was here.
+    @Published private(set) var screen = WeekGrid()
+    private var screenReadAt = Date.distantPast
     private var timer: Timer?
     private var unsaved = 0
     private var scanning = false
@@ -36,8 +39,21 @@ final class ActivityStore: ObservableObject {
     func save() { unsaved = 0; Disk.save(log, "activity.json") }
     func clear() { log = ActivityLog(); save() }
 
-    func scanAgents() {
-        guard !isDemo, !scanning else { return }
+    func refresh() {
+        guard !isDemo else { return }
+        if !log.coversWeek(), Date().timeIntervalSince(screenReadAt) > 6 * 3_600 {
+            screenReadAt = Date()
+            Task {
+                screen = await Task.detached(priority: .utility) {
+                    ScreenHistory.grid(from: Shell.capture("/usr/bin/pmset", ["-g", "log"], environment: [:]))
+                }.value
+            }
+        }
+        scanAgents()
+    }
+
+    private func scanAgents() {
+        guard !scanning else { return }
         scanning = true
         Task {
             agentGrid = await Task.detached(priority: .background) { AgentScan.run() }.value

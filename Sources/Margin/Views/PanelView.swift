@@ -24,7 +24,7 @@ final class AppModel: ObservableObject {
     }
 
     func refresh() {
-        calendar.reload(); usage.refresh(); activity.scanAgents(); agent.loadFolders()
+        calendar.reload(); usage.refresh(); activity.refresh(); agent.loadFolders()
         needsTrust = !isDemo && Preferences.shared.openOnClick && !ClockTrigger.isTrusted
     }
 }
@@ -36,27 +36,28 @@ struct PanelView: View {
     var body: some View {
         VStack(spacing: 0) {
             ScrollView(.vertical, showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 14) {
-                    SummaryView(model: model, tasks: model.tasks, calendar: model.calendar, focus: model.focus)
-                    if model.needsTrust { TrustCard() }
-                    ForEach(preferences.visible) { section in
-                        switch section {
+                VStack(alignment: .leading, spacing: 18) {
+                    SummaryView(model: model, tasks: model.tasks, calendar: model.calendar, focus: model.focus).arrive(0)
+                    if model.needsTrust { TrustCard().arrive(1) }
+                    ForEach(Array(preferences.visible.enumerated()), id: \.element) { index, section in
+                        Group { switch section {
                         case .tasks: TasksView(model: model, store: model.tasks, focus: model.focus)
                         case .today: TodayView(store: model.calendar)
                         case .accounts: AccountsView(store: model.usage, agent: model.agent)
                         case .activity: ActivityView(store: model.activity)
-                        }
+                        } }.arrive(index + 1)
                     }
                 }
-                .padding(.horizontal, 10).padding(.top, 14).padding(.bottom, 20)
+                .padding(.horizontal, 12).padding(.top, 14).padding(.bottom, 24)
             }
             .mask(VStack(spacing: 0) { Color.black; LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 24) })
             if preferences.agentEnabled {
-                AgentView(model: model, agent: model.agent, usage: model.usage).padding(10)
+                AgentView(model: model, agent: model.agent, usage: model.usage).padding(10).arrive(5)
             }
         }
         .foregroundStyle(Ink.primary)
         .environment(\.colorScheme, .dark)
+        .environment(\.revealed, model.isOpen)
         .background { shortcuts }
         .onExitCommand { model.close() }
     }
@@ -83,7 +84,7 @@ struct SummaryView: View {
 
     var body: some View {
         TimelineView(.everyMinute) { _ in
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 0) {
                     Text(Date().formatted(.dateTime.weekday(.wide))).foregroundStyle(Ink.primary)
                     Text(" " + Date().formatted(.dateTime.day().month(.wide))).foregroundStyle(Ink.tertiary)
@@ -92,7 +93,7 @@ struct SummaryView: View {
                     IconButton(symbol: "slider.horizontal.3", label: "Settings") { model.openSettings() }
                 }
                 .font(.system(size: 12, weight: .medium)).frame(height: 22)
-                sentence.font(.system(size: 17, weight: .medium)).tracking(-0.2).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+                sentence.font(.system(size: 20, weight: .semibold)).tracking(-0.45).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
                 if focus.isRunning { FocusBar(focus: focus, live: model.isOpen) }
             }
         }
@@ -101,7 +102,7 @@ struct SummaryView: View {
 
     private func dim(_ text: String) -> Text { Text(text).foregroundStyle(Ink.tertiary) }
     private func fact(_ symbol: String, _ text: String) -> Text {
-        Text(Image(systemName: symbol)).font(.system(size: 14, weight: .medium)).foregroundStyle(Ink.primary) + Text("\u{00A0}\(text)").foregroundStyle(Ink.primary)
+        Text(Image(systemName: symbol)).font(.system(size: 16, weight: .semibold)).foregroundStyle(Ink.primary) + Text("\u{00A0}\(text)").foregroundStyle(Ink.primary)
     }
     private func counted(_ count: Int, _ word: String) -> String { "\(count)\u{00A0}\(word)\(count == 1 ? "" : "s")" }
 

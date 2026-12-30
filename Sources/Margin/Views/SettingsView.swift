@@ -28,6 +28,9 @@ struct SettingsView: View {
                 LabeledContent("Glass") {
                     HStack { Text("Clear").foregroundStyle(.secondary); Slider(value: $preferences.tint, in: 0.15...0.85); Text("Solid").foregroundStyle(.secondary) }
                 }
+                LabeledContent("Light") {
+                    HStack { Text("Off").foregroundStyle(.secondary); Slider(value: $preferences.glow, in: 0...1); Text("Full").foregroundStyle(.secondary) }
+                }
                 ForEach(preferences.order) { section in
                     HStack {
                         Toggle(section.title, isOn: Binding { !preferences.hidden.contains(section) } set: { if $0 { preferences.hidden.remove(section) } else { preferences.hidden.insert(section) } }).toggleStyle(.checkbox)

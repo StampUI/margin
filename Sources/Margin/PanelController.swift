@@ -10,21 +10,41 @@ private final class GlassPanel: NSPanel {
 struct PanelSurface: View {
     static let radius: CGFloat = 24
     let model: AppModel
+    @ObservedObject private var preferences = Preferences.shared
     var body: some View {
         let shape = UnevenRoundedRectangle(topLeadingRadius: Self.radius, bottomLeadingRadius: Self.radius, style: .continuous)
         PanelView(model: model)
+            .background { TimelineView(.everyMinute) { Atmosphere(hour: Calendar.current.component(.hour, from: $0.date), strength: preferences.glow) } }
             .clipShape(shape)
-            .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.13), .white.opacity(0.05)], startPoint: .top, endPoint: .bottom)).padding(.trailing, -1).allowsHitTesting(false))
+    }
+}
+
+/// A soft shadow in its own window. The system's window shadow draws a hard bright line around dark windows,
+/// and this one also lets clicks through.
+private final class ShadowPanel: NSPanel {
+    static let reach: CGFloat = 70
+    init() {
+        super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        isOpaque = false; backgroundColor = .clear; hasShadow = false; ignoresMouseEvents = true; animationBehavior = .none
+        contentView = NSHostingView(rootView: LinearGradient(stops: [
+            .init(color: .clear, location: 0), .init(color: .black.opacity(0.05), location: 0.35), .init(color: .black.opacity(0.16), location: 0.7), .init(color: .black.opacity(0.34), location: 1),
+        ], startPoint: .leading, endPoint: .trailing).mask(LinearGradient(stops: [
+            .init(color: .clear, location: 0), .init(color: .black, location: 0.09), .init(color: .black, location: 0.91), .init(color: .clear, location: 1),
+        ], startPoint: .top, endPoint: .bottom)))
     }
 }
 
 /// The panel itself: where it sits, how it arrives, and when it leaves.
 @MainActor
-final class PanelController {
+final class PanelController: NSObject {
     static let width: CGFloat = 360
     private let model: AppModel
     private let panel: GlassPanel
     private let tint = NSView()
+    private let shadow = ShadowPanel()
+    /// Everything visible. The window itself never moves: Core Animation slides this layer in the render server,
+    /// so the motion stays smooth even while the app is busy reading calendars or quotas.
+    private let stage = NSView()
     private var outside: Any?
     private var hoverWatch: Timer?
     private var closedAt = Date.distantPast
@@ -35,11 +55,12 @@ final class PanelController {
     init(model: AppModel) {
         self.model = model
         panel = GlassPanel(contentRect: NSRect(x: 0, y: 0, width: Self.width, height: 800), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        super.init()
         panel.level = .statusBar
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        panel.hasShadow = true
+        panel.hasShadow = false
         panel.hidesOnDeactivate = false
         panel.animationBehavior = .none
         panel.appearance = NSAppearance(named: .darkAqua)
@@ -61,7 +82,17 @@ final class PanelController {
         tint.layer?.cornerRadius = PanelSurface.radius
         tint.layer?.cornerCurve = .continuous
         tint.layer?.maskedCorners = [.layerMinXMinYCorner, .layerMinXMaxYCorner]
-        panel.contentView = glass
+        let container = NSView()
+        container.wantsLayer = true
+        container.layer?.masksToBounds = true
+        stage.wantsLayer = true
+        glass.frame = stage.bounds
+        glass.autoresizingMask = [.width, .height]
+        stage.addSubview(glass)
+        stage.autoresizingMask = [.width, .height]
+        stage.frame = container.bounds
+        container.addSubview(stage)
+        panel.contentView = container
 
         model.close = { [weak self] in self?.close() }
         Preferences.shared.$tint.sink { [weak self] value in
@@ -90,24 +121,20 @@ final class PanelController {
         guard !model.isOpen else { return }
         anchor = clock
         openedByHover = hover
-        model.isOpen = true
-        model.refresh()
-
         // Ends above the Dock: it reacts to the pointer even through a window that covers it.
         let screen = screen(for: clock), full = screen.frame, visible = screen.visibleFrame
         let frame = NSRect(x: full.maxX - Self.width, y: visible.minY, width: Self.width, height: visible.height)
-        let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        panel.setFrame(still ? frame : frame.offsetBy(dx: 28, dy: 0), display: true)
-        panel.alphaValue = 0
+        panel.setFrame(frame, display: true)
+        shadow.setFrame(NSRect(x: frame.minX - ShadowPanel.reach + 14, y: frame.minY, width: ShadowPanel.reach, height: frame.height), display: true)
+        shadow.alphaValue = 0
+        slide(opening: true, distance: travel(on: screen))
         // A hover must not steal the keyboard from whatever is being typed.
         if hover { panel.orderFrontRegardless() } else { panel.makeKeyAndOrderFront(nil) }
+        if shadow.parent == nil { panel.addChildWindow(shadow, ordered: .below) }
         panel.makeFirstResponder(nil)
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.24
-            context.timingFunction = CAMediaTimingFunction(controlPoints: 0.16, 1, 0.3, 1)
-            panel.animator().alphaValue = 1
-            panel.animator().setFrame(frame, display: true)
-        }
+        model.isOpen = true
+        // Fresh data can wait until the panel has landed.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in if self?.model.isOpen == true { self?.model.refresh() } }
         outside = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             MainActor.assumeIsolated { if let self, !self.model.pinned { self.close() } }
         }
@@ -122,14 +149,60 @@ final class PanelController {
         if let outside { NSEvent.removeMonitor(outside) }
         outside = nil
         hoverWatch?.invalidate(); hoverWatch = nil
-        NSAnimationContext.runAnimationGroup({ context in
-            context.duration = 0.15
-            context.timingFunction = CAMediaTimingFunction(name: .easeIn)
-            panel.animator().alphaValue = 0
-            if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { panel.animator().setFrame(panel.frame.offsetBy(dx: 16, dy: 0), display: true) }
-        }, completionHandler: { [weak self] in
-            MainActor.assumeIsolated { if let self, !self.model.isOpen { self.panel.orderOut(nil) } }
-        })
+        slide(opening: false, distance: panel.screen.map(travel) ?? 60)
+    }
+
+    // MARK: Motion
+
+    /// Slides in from the edge of the screen. The window ends there, so nothing shows on a display beside it.
+    private func travel(on screen: NSScreen) -> CGFloat {
+        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : Self.width * 0.7
+    }
+
+    private func slide(opening: Bool, distance: CGFloat) {
+        guard let layer = stage.layer else { return }
+        let running = layer.animation(forKey: "slide") != nil ? layer.presentation() : nil
+        let from = running?.value(forKeyPath: "transform.translation.x") as? CGFloat ?? (opening ? distance : 0)
+        let alpha = running?.opacity ?? (opening ? 0 : 1)
+
+        let move: CABasicAnimation
+        if opening {
+            // Critically damped: quick off the mark and no overshoot, which would open a gap at the edge.
+            let spring = CASpringAnimation(keyPath: "transform.translation.x")
+            spring.mass = 1; spring.stiffness = 210; spring.damping = 29
+            spring.duration = spring.settlingDuration
+            move = spring
+        } else {
+            move = CABasicAnimation(keyPath: "transform.translation.x")
+            move.duration = 0.2
+            move.timingFunction = CAMediaTimingFunction(controlPoints: 0.5, 0, 0.9, 0.5)
+        }
+        move.fromValue = from
+        move.toValue = opening ? 0 : distance
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = alpha
+        fade.toValue = opening ? 1 : 0
+        fade.duration = opening ? 0.16 : 0.2
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        CATransaction.setCompletionBlock { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, !opening, !self.model.isOpen else { return }
+                self.panel.removeChildWindow(self.shadow)
+                self.shadow.orderOut(nil)
+                self.panel.orderOut(nil)
+            }
+        }
+        layer.setValue(opening ? 0 : distance, forKeyPath: "transform.translation.x")
+        layer.opacity = opening ? 1 : 0
+        layer.add(move, forKey: "slide")
+        layer.add(fade, forKey: "fade")
+        CATransaction.commit()
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = opening ? 0.35 : 0.12
+            shadow.animator().alphaValue = opening ? 1 : 0
+        }
     }
 
     /// Opened by hovering: leave when the pointer leaves, unless the panel is in use.

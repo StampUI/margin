@@ -3,8 +3,8 @@ import SwiftUI
 
 enum Ink {
     static let primary = Color.white.opacity(0.95)
-    static let secondary = Color.white.opacity(0.66)
-    static let tertiary = Color.white.opacity(0.46)
+    static let secondary = Color.white.opacity(0.68)
+    static let tertiary = Color.white.opacity(0.48)
     static let faint = Color.white.opacity(0.1)
 
     static let pink = Color(red: 0.94, green: 0.31, blue: 0.61)
@@ -57,19 +57,16 @@ struct SectionHeader<Trailing: View>: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: section.symbol).font(.system(size: 10.5, weight: .medium)).frame(width: 14)
-            Text(title ?? section.title).font(.system(size: 12, weight: .medium))
+            Text(title ?? section.title).font(.system(size: 11.5, weight: .medium))
             if let count, count > 0 {
-                Text("\(count)").font(.system(size: 9.5, weight: .bold)).monospacedDigit()
-                    .foregroundStyle(.black.opacity(0.85)).padding(.horizontal, 4.5).frame(minWidth: 15, minHeight: 15)
-                    .background(Capsule().fill(Color.white.opacity(0.78)))
+                Text("\(count)").font(.system(size: 11.5, weight: .medium)).monospacedDigit().foregroundStyle(Ink.tertiary).contentTransition(.numericText())
             }
             Spacer()
             trailing
         }
         .foregroundStyle(Ink.secondary)
         .padding(.horizontal, 8)
-        .frame(height: 24)
+        .frame(height: 26)
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isHeader)
     }
@@ -110,21 +107,31 @@ struct IconButton: View {
     }
 }
 
-/// How much is left, in thin ticks.
+/// How much is left, in thin ticks that fill in when the panel arrives.
 struct TickBar: View {
     var value: Double
     var color: Color
-    var count = 28
+    @Environment(\.revealed) private var revealed
     var body: some View {
-        Canvas { context, size in
-            let gap: CGFloat = 1.5, width = (size.width - gap * CGFloat(count - 1)) / CGFloat(count)
-            let lit = value <= 0 ? 0 : max(1, Int((value * Double(count)).rounded()))
-            for index in 0..<count {
-                let rect = CGRect(x: CGFloat(index) * (width + gap), y: 0, width: width, height: size.height)
-                context.fill(Path(roundedRect: rect, cornerRadius: 0.8), with: .color(index < lit ? color : .white.opacity(0.11)))
+        Ticks(value: revealed ? value : 0, color: color).animation(.spring(response: 0.9, dampingFraction: 0.95).delay(revealed ? 0.16 : 0), value: revealed)
+            .animation(.spring(response: 0.6, dampingFraction: 0.95), value: value).accessibilityHidden(true)
+    }
+
+    private struct Ticks: View, Animatable {
+        var value: Double
+        var color: Color
+        var animatableData: Double { get { value } set { value = newValue } }
+        var body: some View {
+            Canvas { context, size in
+                let count = 28, gap: CGFloat = 1.75, width = (size.width - gap * CGFloat(count - 1)) / CGFloat(count)
+                let lit = value <= 0.001 ? 0 : max(1, Int((value * Double(count)).rounded()))
+                let light = GraphicsContext.Shading.linearGradient(Gradient(colors: [color, color.opacity(0.62)]), startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height))
+                for index in 0..<count {
+                    let path = Path(roundedRect: CGRect(x: CGFloat(index) * (width + gap), y: 0, width: width, height: size.height), cornerRadius: width / 2)
+                    context.fill(path, with: index < lit ? light : .color(.white.opacity(0.09)))
+                }
             }
         }
-        .accessibilityHidden(true)
     }
 }
 
@@ -163,35 +170,56 @@ struct RingButton: View {
 }
 
 /// Real icons of the apps on this Mac, so no logos ship with Margin.
+/// The first load of an icon can take over 100 ms, so it always happens off the main thread.
 @MainActor
-enum AppIcon {
-    private static var cache: [String: (icon: NSImage, name: String)] = [:]
+final class AppIcons: ObservableObject {
+    static let shared = AppIcons()
+    struct Entry { var icon: CGImage, name: String }
+    @Published private var entries: [String: Entry] = [:]
+    private var asked = Set<String>()
 
-    static func app(_ bundleID: String) -> (icon: NSImage, name: String)? {
-        if let hit = cache[bundleID] { return hit }
-        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return nil }
-        let name = FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
-        let entry = (NSWorkspace.shared.icon(forFile: url.path), name)
-        cache[bundleID] = entry
-        return entry
+    subscript(bundleID: String) -> Entry? {
+        if let entry = entries[bundleID] { return entry }
+        if asked.insert(bundleID).inserted {
+            Task {
+                if let entry = await Task.detached(priority: .userInitiated, operation: { Self.load(bundleID) }).value { entries[bundleID] = entry }
+            }
+        }
+        return nil
     }
 
-    static func provider(_ provider: Provider) -> NSImage? {
+    static func id(_ provider: Provider) -> String {
         let ids = switch provider {
         case .claude: ["com.anthropic.claudefordesktop"]
         case .codex: ["com.openai.codex", "com.openai.chat"]
         case .antigravity: ["com.google.antigravity"]
         }
-        return ids.lazy.compactMap { app($0)?.icon }.first
+        return ids.first { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) != nil } ?? ids[0]
+    }
+    static let providers = Dictionary(uniqueKeysWithValues: Provider.allCases.map { ($0, id($0)) })
+
+    func warm(_ bundleIDs: [String]) { for id in bundleIDs + Self.providers.values { _ = self[id] } }
+
+    nonisolated private static func load(_ bundleID: String) -> Entry? {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return nil }
+        let name = FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
+        var rect = CGRect(x: 0, y: 0, width: 48, height: 48)
+        let icon = NSWorkspace.shared.icon(forFile: url.path)
+        guard let context = CGContext(data: nil, width: 48, height: 48, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+              let source = icon.cgImage(forProposedRect: &rect, context: NSGraphicsContext(cgContext: context, flipped: false), hints: nil) else { return nil }
+        context.interpolationQuality = .high
+        context.draw(source, in: CGRect(x: 0, y: 0, width: 48, height: 48))
+        return context.makeImage().map { Entry(icon: $0, name: name) }
     }
 }
 
 struct ProviderIcon: View {
     var provider: Provider
     var size: CGFloat = 20
+    @ObservedObject private var icons = AppIcons.shared
     var body: some View {
-        if let icon = AppIcon.provider(provider) {
-            Image(nsImage: icon).resizable().interpolation(.high).frame(width: size, height: size)
+        if let icon = icons[AppIcons.providers[provider] ?? ""]?.icon {
+            Image(decorative: icon, scale: 2).resizable().interpolation(.high).frame(width: size, height: size)
         } else {
             Image(systemName: "sparkle").font(.system(size: size * 0.55, weight: .semibold)).foregroundStyle(Ink.of(provider)).frame(width: size, height: size)
         }
