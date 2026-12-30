@@ -49,6 +49,12 @@ struct SettingsView: View {
                     Text("Uses a list named Margin. Steps stay on this Mac.")
                 }
             }
+            Section("Park text") {
+                Picker(selection: $preferences.parkShortcut) { ForEach(ParkShortcut.allCases) { Text($0.rawValue).tag($0) } } label: {
+                    Text("Shortcut")
+                    Text("Puts away what you are typing, in any app. Press it in an empty field to get it back. Your clipboard stays as it was.")
+                }
+            }
             Section("Focus") {
                 Picker("Length", selection: $preferences.focusMinutes) { ForEach([15, 25, 45, 60, 90], id: \.self) { Text("\($0) min").tag($0) } }
             }

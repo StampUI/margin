@@ -40,13 +40,41 @@
   ],
   "groups": [
     {
-      "name": "Mark",
+      "name": "Margin",
       "layers": [
         {
           "name": "margin",
           "image-name": "margin.svg",
-          "glass": true
-        },
+          "glass": true,
+          "opacity-specializations": [
+            {
+              "value": 0.42
+            },
+            {
+              "appearance": "dark",
+              "value": 0.34
+            },
+            {
+              "appearance": "tinted",
+              "value": 0.42
+            }
+          ]
+        }
+      ],
+      "blur-material": 0.5,
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.35
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.6
+      },
+      "specular": true
+    },
+    {
+      "name": "Day",
+      "layers": [
         {
           "name": "day",
           "image-name": "day.svg",

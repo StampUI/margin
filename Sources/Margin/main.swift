@@ -6,7 +6,8 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let model = AppModel()
     private let clock = ClockTrigger()
-    private let hotKey = HotKey()
+    private let hotKey = HotKey(id: 1)
+    private let parkKey = HotKey(id: 2)
     private var panel: PanelController!
     private var statusItem: NSStatusItem?
     private var settings: NSWindow?
@@ -28,11 +29,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if let model = self?.model, model.needsTrust == trusted { model.needsTrust = !trusted }
         }
         hotKey.action = { [weak self] in self?.panel.toggle() }
+        parkKey.action = { [weak self] in self?.model.drafts.toggle() }
 
         let preferences = Preferences.shared
         preferences.$openOnClick.sink { [weak self] in self?.clock.setClick($0 && !isDemo) }.store(in: &bag)
         preferences.$openOnHover.sink { [weak self] in self?.clock.setHover($0) }.store(in: &bag)
         preferences.$shortcut.sink { [weak self] in self?.hotKey.set($0) }.store(in: &bag)
+        preferences.$parkShortcut.sink { [weak self] in self?.parkKey.set($0) }.store(in: &bag)
         preferences.$menuBarIcon.sink { [weak self] in self?.setStatusItem($0) }.store(in: &bag)
 
         model.sessions.$waiting.map(\.count).removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] in self?.mark($0) }.store(in: &bag)

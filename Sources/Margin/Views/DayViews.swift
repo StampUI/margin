@@ -95,6 +95,62 @@ struct WaitingView: View {
     }
 }
 
+/// What waits for the user, close together. Takes no room when nothing does.
+struct SetAside: View {
+    let model: AppModel
+    @ObservedObject var sessions: SessionStore
+    @ObservedObject var drafts: DraftStore
+    var body: some View {
+        if !sessions.waiting.isEmpty || !drafts.drafts.isEmpty {
+            VStack(spacing: 6) { WaitingView(store: sessions); DraftsView(model: model, store: drafts) }
+        }
+    }
+}
+
+/// Text that was put away in the middle of typing. A click puts it back where the cursor is.
+struct DraftsView: View {
+    let model: AppModel
+    @ObservedObject var store: DraftStore
+    var body: some View {
+        if !store.drafts.isEmpty {
+            TimelineView(.everyMinute) { _ in
+                VStack(spacing: 0) { ForEach(store.drafts.prefix(4)) { DraftRow(draft: $0, model: model, store: store) } }
+            }
+            .glass(12).transition(.opacity)
+        }
+    }
+}
+
+private struct DraftRow: View {
+    var draft: Draft
+    let model: AppModel
+    let store: DraftStore
+    @State private var hovering = false
+
+    var body: some View {
+        let used = draft.usedAt != nil
+        HStack(spacing: 7) {
+            AppIcon(id: draft.app)
+            Text(draft.title).font(.system(size: 13, weight: .medium)).lineLimit(1)
+            Spacer(minLength: 6)
+            if hovering { IconButton(symbol: "xmark", label: "Delete", size: 9) { withAnimation(.snappy(duration: 0.2)) { store.delete(draft.id) } } }
+            else { Text(used ? "put back" : "parked").font(.system(size: 11)).foregroundStyle(Ink.tertiary) }
+        }
+        .padding(.leading, 7).padding(.trailing, hovering ? 5 : 10).frame(height: 38).opacity(used ? 0.55 : 1).hoverRow()
+        .onHover { hovering = $0 }
+        .onTapGesture { model.close(); store.putBack(draft.id, after: 0.35) }
+        .contextMenu {
+            Button("Put back") { model.close(); store.putBack(draft.id, after: 0.35) }
+            Button("Copy") { store.copy(draft.id) }
+            Button("Make it a task") { if model.tasks.add(draft.title) != nil { store.delete(draft.id) } }
+            Divider()
+            Button("Delete", role: .destructive) { store.delete(draft.id) }
+        }
+        .help(String(draft.text.prefix(600)))
+        .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton).accessibilityLabel("Parked text: \(draft.title)")
+    }
+}
+
 private struct AppIcon: View {
     var id: String?
     @ObservedObject private var icons = AppIcons.shared

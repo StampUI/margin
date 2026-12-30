@@ -10,6 +10,7 @@ final class AppModel: ObservableObject {
     let agent: AgentRunner
     let focus: FocusTimer
     let sessions: SessionStore
+    let drafts = DraftStore()
     let reminders: RemindersBridge
     @Published var isOpen = false
     @Published var pinned = false
@@ -29,7 +30,7 @@ final class AppModel: ObservableObject {
 
     func refresh() {
         calendar.reload(); usage.refresh(); activity.refresh(); agent.loadFolders()
-        sessions.refresh(); reminders.sync(); tasks.beginTurn()
+        sessions.refresh(); drafts.tidy(); reminders.sync(); tasks.beginTurn()
         needsTrust = !isDemo && Preferences.shared.openOnClick && !ClockTrigger.isTrusted
     }
 }
@@ -44,7 +45,7 @@ struct PanelView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     SummaryView(model: model, tasks: model.tasks, calendar: model.calendar, focus: model.focus).arrive(0)
                     if model.needsTrust { TrustCard().arrive(1) }
-                    WaitingView(store: model.sessions)
+                    SetAside(model: model, sessions: model.sessions, drafts: model.drafts)
                     ForEach(Array(preferences.visible.enumerated()), id: \.element) { index, section in
                         Group { switch section {
                         case .tasks: TasksView(model: model, store: model.tasks, focus: model.focus)

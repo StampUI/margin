@@ -23,6 +23,7 @@ enum Demo {
         }(),
     ]
 
+    static let drafts = [Draft(text: "Rewrite the checkout copy, shorter and calmer", flavours: [], app: "com.apple.Notes", at: ago(6.0 / 1_440))]
     static let waiting = [SessionStore.Item(session: AgentSession(pid: 1, folder: "/halo-shop", waitingFor: "permission prompt"), since: ago(4.0 / 1_440), app: "com.apple.Terminal")]
 
     static let accounts: [AccountUsage] = [

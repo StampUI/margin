@@ -26,6 +26,7 @@ Clicking the menu bar clock normally opens Notification Center. Margin opens a g
 - **Tasks.** A big task stays one line. Its steps open with the chevron. The ring fills as steps get done.
 - **Resurfacing.** Overdue and due-today tasks first. A big task rises early, when it has a step for every working day that is left. Then one task you have not touched for 7+ days, with an age label like `12d`. Forgotten tasks take turns, three days each.
 - **Waiting.** Type `waiting Ada: logo feedback friday` and the task leaves the list until Friday, then asks you to follow up.
+- **Park what you are typing.** Halfway through a prompt and something else has to go first? Press Option+Shift+X. The text leaves the field and waits in Margin. Press it again in an empty field and it is back. Your clipboard stays as it was.
 - **Agents waiting for you.** When a Claude Code session in any app stops to ask something, its folder shows on top of the panel and the menu bar icon turns orange. Click it to go there.
 - **Focus timer** on right-click, 25 minutes by default. Undo with Cmd+Z.
 - **Today.** Apple Calendar events and due Apple Reminders. A Join button for Zoom, Meet, Teams and Webex links. After the day ends, tomorrow.
@@ -85,7 +86,7 @@ On first launch, one window asks for these, one after another. It also turns on 
 
 | Permission | Why | Optional |
 | --- | --- | --- |
-| Accessibility | To take over the clock click | Yes. Hover and the shortcut need none |
+| Accessibility | To take over the clock click, and to park text | Yes. Hover and the panel shortcut need none |
 | Calendars | Events in Today | Yes |
 | Reminders | Due reminders in Today, and tasks on your iPhone | Yes |
 | Notifications | When an agent finishes | Yes |
@@ -96,6 +97,7 @@ On first launch, one window asks for these, one after another. It also turns on 
 | --- | --- |
 | Click the clock | Open the panel |
 | Shift-click the clock | Open Notification Center |
+| Option+Shift+X | Park what you are typing, in any app. In an empty field, put it back |
 | Cmd+N, Cmd+Z, Cmd+P, Esc | Add a task, undo, keep the panel open, close |
 | Option+Shift+Space | Open or close the panel (can be changed or turned off in settings) |
 

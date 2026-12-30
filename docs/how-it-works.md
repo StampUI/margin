@@ -44,6 +44,19 @@ Any action on a task counts as a touch.
 
 Quick add parsing is in [QuickAdd.swift](../Sources/MarginCore/QuickAdd.swift).
 
+## Parking text
+
+[DraftStore.swift](../Sources/Margin/DraftStore.swift). One shortcut, Option+Shift+X by default.
+
+1. Remember the clipboard, in every format it holds.
+2. Send the app Cut. That parks a selection. If nothing was cut, send Select All and Cut, which parks the whole field. Text fields over 20,000 characters are left alone when the app reports their length.
+3. Keep every format the app gave, so mentions and styling survive, and restore the clipboard.
+4. If there was nothing to cut, the field is empty: put the newest parked text from this app back with Paste, or else the newest one, and restore the clipboard again.
+
+Terminals have no Cut, so there text can only be put back. Parked text stays until you use or delete it. Once put back it stays in the panel for an hour, in case it landed in the wrong place. It is saved in `drafts.json` on your Mac. Content a password manager marked as secret is never written to disk.
+
+Clipboard managers may record the text while it passes through.
+
 ## Agents waiting for you
 
 Sources: [SessionStore.swift](../Sources/Margin/SessionStore.swift), [Sessions.swift](../Sources/MarginCore/Sessions.swift)

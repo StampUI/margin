@@ -41,6 +41,11 @@ enum Appearance: String, CaseIterable, Identifiable {
     }
 }
 
+enum ParkShortcut: String, CaseIterable, Identifiable {
+    case optionShiftX = "⌥⇧X", controlOptionX = "⌃⌥X", commandShiftX = "⌘⇧X", none = "Off"
+    var id: String { rawValue }
+}
+
 @MainActor
 final class Preferences: ObservableObject {
     static let shared = Preferences()
@@ -60,6 +65,7 @@ final class Preferences: ObservableObject {
     @Published var glow: Double { didSet { store.set(glow, forKey: "glow") } }
     @Published var focusMinutes: Int { didSet { store.set(focusMinutes, forKey: "focusMinutes") } }
     @Published var shortcut: Shortcut { didSet { store.set(shortcut.rawValue, forKey: "shortcut") } }
+    @Published var parkShortcut: ParkShortcut { didSet { store.set(parkShortcut.rawValue, forKey: "parkShortcut") } }
     @Published var name: String { didSet { store.set(name, forKey: "name") } }
     @Published var order: [PanelSection] { didSet { store.set(order.map(\.rawValue), forKey: "order") } }
     @Published var hidden: Set<PanelSection> { didSet { store.set(hidden.map(\.rawValue), forKey: "hidden") } }
@@ -79,6 +85,7 @@ final class Preferences: ObservableObject {
         glow = store.double(forKey: "glow")
         focusMinutes = store.integer(forKey: "focusMinutes")
         shortcut = Shortcut(rawValue: store.string(forKey: "shortcut") ?? "") ?? .optionShiftSpace
+        parkShortcut = ParkShortcut(rawValue: store.string(forKey: "parkShortcut") ?? "") ?? .optionShiftX
         let fullName = isDemo ? "Alex" : NSFullUserName()
         name = store.string(forKey: "name") ?? fullName.split(separator: " ").first.map(String.init) ?? ""
         let saved = (store.stringArray(forKey: "order") ?? []).compactMap(PanelSection.init)
