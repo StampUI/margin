@@ -97,11 +97,7 @@ private struct TaskRow: View {
                         .strikethrough(checked, color: Ink.tertiary).foregroundStyle(checked ? Ink.tertiary : Ink.primary)
                 }
                 Spacer(minLength: 6)
-                if hovering, !renaming {
-                    IconButton(symbol: focus.taskID == task.id ? "stop.fill" : "play.fill", label: focus.taskID == task.id ? "Stop focus" : "Focus on this", size: 9) {
-                        focus.taskID == task.id ? focus.stop() : focus.start(task, minutes: Preferences.shared.focusMinutes)
-                    }
-                } else { meta }
+                if !renaming { meta }
                 Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold)).foregroundStyle(Ink.tertiary)
                     .rotationEffect(.degrees(expanded ? 90 : 0)).frame(width: 12)
                     .opacity(!task.steps.isEmpty || hovering || expanded ? 1 : 0)
@@ -152,7 +148,8 @@ private struct TaskRow: View {
     }
 
     @ViewBuilder private var menu: some View {
-        Button("Focus for \(Preferences.shared.focusMinutes) min") { focus.start(task, minutes: Preferences.shared.focusMinutes) }
+        if focus.taskID == task.id { Button("Stop focus") { focus.stop() } }
+        else { Button("Focus for \(Preferences.shared.focusMinutes) min") { focus.start(task, minutes: Preferences.shared.focusMinutes) } }
         if task.isStale(now: Date()) { Button("Still on it") { store.touch(task.id) } }
         Button("Move to top") { store.moveToTop(task.id) }
         Button("Rename") { rename(true) }

@@ -25,7 +25,7 @@ Clicking the menu bar clock normally opens Notification Center. Margin opens a g
 - **Summary.** One sentence: meetings and tasks for today.
 - **Tasks.** A big task stays one line. Its steps open with the chevron. The ring fills as steps get done.
 - **Resurfacing.** Overdue and due-today tasks first, then the one task left untouched the longest (7+ days) with an age label like `12d`.
-- **Focus timer** per task, 25 minutes by default. Undo with Cmd+Z.
+- **Focus timer** on right-click, 25 minutes by default. Undo with Cmd+Z.
 - **Today.** Apple Calendar events and due Apple Reminders. A Join button for Zoom, Meet, Teams and Webex links. After the day ends, tomorrow.
 - **Light.** The glass is lit from inside and follows the time of day.
 - **AI accounts.** Every signed-in Claude Code account, Codex and Antigravity, with quota left and reset time.
