@@ -29,7 +29,8 @@ struct AgentView: View {
         }
         .glass(PanelSurface.radius - 10, fill: 0.06)
         .onTapGesture { typing = true }
-        .animation(.snappy(duration: 0.25), value: agent.phase)
+        .animation(.snappy(duration: 0.25), value: agent.isRunning)
+        .animation(.snappy(duration: 0.25), value: agent.phase == .idle)
     }
 
     private func send() {
@@ -45,9 +46,9 @@ struct AgentView: View {
             case .idle: EmptyView()
             case .running(let what):
                 HStack(spacing: 9) {
-                    PulseDot(live: model.isOpen)
+                    WorkGlyph(status: what, live: model.isOpen).frame(width: 18)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(what).font(.system(size: 12.5, weight: .medium)).lineLimit(1).truncationMode(.middle).contentTransition(.opacity)
+                        WorkingText(text: what, live: model.isOpen)
                         TimelineView(.periodic(from: agent.startedAt, by: model.isOpen ? 1 : 60)) { _ in
                             let seconds = Int(Date().timeIntervalSince(agent.startedAt))
                             Text(([agent.usedAccount, String(format: "%d:%02d", seconds / 60, seconds % 60)].compactMap { $0 }).joined(separator: " · ")).font(.system(size: 10.5)).monospacedDigit().foregroundStyle(Ink.tertiary).lineLimit(1).truncationMode(.middle)
@@ -111,14 +112,63 @@ struct AgentView: View {
     }
 }
 
-private struct PulseDot: View {
+/// A small grid of light that shows the kind of work going on, a relative of the activity map below it.
+struct WorkGlyph: View {
+    var status: String
+    var live: Bool
+    var size: CGFloat = 15
+    @Environment(\.accessibilityReduceMotion) private var still
+
+    var body: some View {
+        let pattern = WorkPattern(status: status)
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: !live || still)) { timeline in
+            let time = timeline.date.timeIntervalSinceReferenceDate
+            Canvas { context, canvas in
+                let dot = canvas.width * 0.24, step = (canvas.width - dot) / 2
+                for index in 0..<9 {
+                    let light = still ? 0.6 : pattern.light(dot: index, time: time)
+                    let path = Path(roundedRect: CGRect(x: CGFloat(index % 3) * step, y: CGFloat(index / 3) * step, width: dot, height: dot), cornerRadius: dot / 3)
+                    context.fill(path, with: .color(.white.opacity(0.14)))
+                    context.fill(path, with: .color(Ink.violet.opacity(light)))
+                }
+            }
+        }
+        .frame(width: size, height: size).accessibilityHidden(true)
+    }
+}
+
+/// Status text with a band of light passing over it. A new status pushes the old one out of focus.
+private struct WorkingText: View {
+    var text: String
     var live: Bool
     @Environment(\.accessibilityReduceMotion) private var still
+
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: !live || still)) { context in
-            let phase = still ? 1 : (sin(context.date.timeIntervalSinceReferenceDate * 3.2) + 1) / 2
-            Circle().fill(Ink.violet).frame(width: 7, height: 7).opacity(0.45 + 0.55 * phase)
-                .background(Circle().fill(Ink.violet.opacity(0.35 * phase)).frame(width: 15, height: 15))
-        }.frame(width: 16, height: 16)
+        ZStack(alignment: .leading) {
+            Text(text).lineLimit(1).truncationMode(.middle)
+                .foregroundStyle(still ? AnyShapeStyle(Ink.primary) : AnyShapeStyle(Color.white.opacity(0.55)))
+                .overlay { if !still { sweep.mask(alignment: .leading) { Text(text).lineLimit(1).truncationMode(.middle) } } }
+                .id(text)
+                .transition(still ? .opacity : .asymmetric(insertion: .modifier(active: Focus(y: 9, blur: 4, opacity: 0), identity: Focus()),
+                                                           removal: .modifier(active: Focus(y: -9, blur: 4, opacity: 0), identity: Focus())))
+        }
+        .font(.system(size: 12.5, weight: .medium))
+        .animation(.easeOut(duration: 0.22), value: text)
+    }
+
+    private var sweep: some View {
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: !live)) { timeline in
+            let phase = (timeline.date.timeIntervalSinceReferenceDate / 1.9).truncatingRemainder(dividingBy: 1)
+            GeometryReader { proxy in
+                let band = max(60, proxy.size.width * 0.5)
+                LinearGradient(colors: [.clear, .white, .clear], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: band).offset(x: -band + (proxy.size.width + band * 2) * phase)
+            }
+        }
+    }
+
+    private struct Focus: ViewModifier {
+        var y: CGFloat = 0, blur: CGFloat = 0, opacity: Double = 1
+        func body(content: Content) -> some View { content.offset(y: y).blur(radius: blur).opacity(opacity) }
     }
 }

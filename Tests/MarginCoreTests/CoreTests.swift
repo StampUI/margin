@@ -118,6 +118,17 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(merged.cells[6][9], 0)
     }
 
+    func testWorkPatternStaysInRangeAndMoves() {
+        for pattern in WorkPattern.allCases {
+            let frames = stride(from: 0.0, to: 5, by: 1 / 30).map { time in (0..<9).map { pattern.light(dot: $0, time: time) } }
+            XCTAssertTrue(frames.joined().allSatisfy { (0...1).contains($0) }, "\(pattern)")
+            XCTAssertGreaterThan(frames.joined().max()!, 0.8, "\(pattern)")
+            XCTAssertGreaterThan(Set(frames.map { $0.map { Int($0 * 10) } }).count, 6, "\(pattern)")
+        }
+        XCTAssertEqual(WorkPattern(status: "Running npm test"), .run)
+        XCTAssertEqual(WorkPattern(status: "Using search"), .start)
+    }
+
     func testTranscriptScan() {
         let data = Data("""
         {"type":"assistant","timestamp":"2026-12-31T09:12:00.000Z"}
