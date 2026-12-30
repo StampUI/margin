@@ -1,8 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { site } from "@/config";
 import { useDesktop } from "./Desktop";
 import { Mark } from "./Mark";
+
+/** Fired by a scene when something lands in the clock. */
+export const CLOCK_PULSE = "margin:clock-pulse";
 
 function useClock() {
   const [now, setNow] = useState<Date | null>(null);
@@ -14,46 +18,88 @@ function useClock() {
   return now;
 }
 
+type Row = { label: string; href?: string; external?: boolean; hint?: string; run?: "panel" } | null;
+type Menu = { id: string; label: string; title: React.ReactNode; rows: Row[] };
+
+const GO: Row[] = [
+  { label: "Tour", href: "#tour", hint: "⌥1" },
+  { label: "Resurfacing", href: "#resurfacing", hint: "⌥2" },
+  { label: "Agents Waiting", href: "#waiting", hint: "⌥3" },
+  { label: "Privacy", href: "#private", hint: "⌥4" },
+  { label: "Source", href: "#source", hint: "⌥5" },
+  null,
+  { label: "Wallpapers", href: "/wallpapers" },
+];
+const MARGIN: Row[] = [
+  { label: "About Margin", href: "#top" },
+  { label: "Open the Panel", run: "panel", hint: "⌥⇧Space" },
+  null,
+  { label: "View on GitHub", href: site.repo, external: true },
+];
+const HELP: Row[] = [
+  { label: "Read the Docs", href: site.docs, external: true },
+  { label: "Report an Issue", href: site.issues, external: true },
+];
+
+const MENUS: Menu[] = [
+  {
+    id: "mark",
+    label: "StampUI",
+    title: <Mark size={15} />,
+    rows: [
+      { label: "A StampUI Project", href: site.stampui, external: true },
+      { label: "MIT License", href: site.license, external: true },
+    ],
+  },
+  { id: "margin", label: "Margin", title: <span className="font-semibold">Margin</span>, rows: MARGIN },
+  { id: "go", label: "Go", title: "Go", rows: GO },
+  { id: "help", label: "Help", title: "Help", rows: HELP },
+];
+
+/** Phones: mark and name are one title, and every menu folds into it. */
+const FOLDED: Menu = {
+  id: "all",
+  label: "Margin",
+  title: (
+    <span className="flex items-center gap-[9px]">
+      <Mark size={15} />
+      <span className="font-semibold">Margin</span>
+    </span>
+  ),
+  rows: [MARGIN[0], MARGIN[1], null, ...GO.map((r) => r && { ...r, hint: undefined }), null, MARGIN[3], ...HELP],
+};
+
+/* SF Symbols proportions at the menu bar's 13px. */
 const StatusIcons = () => (
-  <span className="hidden items-center gap-[14px] text-white/90 sm:flex" aria-hidden>
-    {/* battery */}
-    <svg width="23" height="11" viewBox="0 0 23 11">
-      <rect x=".5" y=".5" width="19" height="10" rx="2.8" fill="none" stroke="currentColor" strokeOpacity=".5" />
-      <rect x="2" y="2" width="13" height="7" rx="1.6" fill="currentColor" />
-      <path d="M21 3.8v3.4c.7-.2 1.2-.9 1.2-1.7s-.5-1.5-1.2-1.7z" fill="currentColor" fillOpacity=".5" />
+  <span className="hidden items-center gap-[19px] pr-[9px] sm:flex" aria-hidden>
+    <svg width="27" height="13" viewBox="0 0 27 13" fill="none">
+      <rect x=".6" y=".6" width="22.4" height="11.8" rx="3.7" stroke="currentColor" strokeOpacity=".42" strokeWidth="1.1" />
+      <rect x="2.4" y="2.4" width="14.2" height="8.2" rx="2.1" fill="currentColor" />
+      <path d="M24.6 4.4c.9.2 1.5 1.1 1.5 2.1s-.6 1.9-1.5 2.1z" fill="currentColor" fillOpacity=".42" />
     </svg>
-    {/* wifi */}
-    <svg width="15" height="11" viewBox="0 0 15 11" fill="currentColor">
-      <path d="M7.5 2.2c2.1 0 4 .8 5.5 2.1l1.1-1.1A9.4 9.4 0 007.5.6 9.4 9.4 0 00.9 3.2L2 4.3a7.9 7.9 0 015.5-2.1z" />
-      <path d="M7.5 5.2c1.3 0 2.4.5 3.3 1.2l1.1-1.1a6.3 6.3 0 00-8.8 0l1.1 1.1c.9-.7 2-1.2 3.3-1.2z" />
-      <path d="M7.5 8.1c.5 0 .9.2 1.2.4L7.5 9.8 6.3 8.5c.3-.2.7-.4 1.2-.4z" />
+    <svg width="18" height="14" viewBox="0 0 18 14" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
+      <path d="M2.3 5A10 10 0 0 1 15.7 5" />
+      <path d="M4.7 7.8a6.4 6.4 0 0 1 8.6 0" />
+      <path d="M9 12.7 7 10.3a3 3 0 0 1 4 0z" fill="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
     </svg>
-    {/* search */}
-    <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" strokeWidth="1.5">
-      <circle cx="5.5" cy="5.5" r="4.2" />
-      <path d="M8.6 8.6L12 12" strokeLinecap="round" />
+    <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor">
+      <circle cx="6.3" cy="6.3" r="4.9" strokeWidth="1.6" />
+      <path d="M10 10l3.6 3.6" strokeWidth="1.9" strokeLinecap="round" />
     </svg>
-    {/* control centre */}
-    <svg width="15" height="13" viewBox="0 0 15 13" fill="none" stroke="currentColor" strokeWidth="1.3">
-      <rect x=".7" y=".7" width="13.6" height="4.6" rx="2.3" />
-      <rect x=".7" y="7.7" width="13.6" height="4.6" rx="2.3" />
-      <circle cx="11.9" cy="3" r="1.3" fill="currentColor" />
-      <circle cx="3.1" cy="10" r="1.3" fill="currentColor" />
+    <svg width="17" height="14" viewBox="0 0 17 14" fill="none" stroke="currentColor" strokeWidth="1.25">
+      <rect x=".9" y=".9" width="15.2" height="5.2" rx="2.6" />
+      <rect x=".9" y="7.9" width="15.2" height="5.2" rx="2.6" />
+      <circle cx="4.4" cy="3.5" r="1.6" fill="currentColor" stroke="none" />
+      <circle cx="12.6" cy="10.5" r="1.6" fill="currentColor" stroke="none" />
     </svg>
   </span>
 );
-
-const NAV = [
-  { href: "#tour", label: "Tour" },
-  { href: "#resurfacing", label: "Resurfacing" },
-  { href: "#private", label: "Privacy" },
-  { href: "#source", label: "Source" },
-];
 
 export function MenuBar() {
   const { expanded, toggle, openPanel, seen, clockRef, heroMode, wide } = useDesktop();
   const now = useClock();
   const hoverTimer = useRef<number | null>(null);
+  const pulse = useRef<HTMLSpanElement>(null);
 
   const day = now ? now.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }).replace(",", "") : "Thu Dec 31";
   const time = now ? now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "9:41 AM";
@@ -66,22 +112,46 @@ export function MenuBar() {
     if (hoverTimer.current) clearTimeout(hoverTimer.current);
   };
 
+  // A soft breath of light each time a scene drops something into the clock.
+  useEffect(() => {
+    const on = () => {
+      const el = pulse.current;
+      if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      el.animate(
+        [
+          { opacity: 0, transform: "scale(.85)" },
+          { opacity: 1, transform: "scale(1)", offset: 0.25 },
+          { opacity: 0, transform: "scale(1.25)" },
+        ],
+        { duration: 900, easing: "cubic-bezier(.22,1,.36,1)" },
+      );
+    };
+    window.addEventListener(CLOCK_PULSE, on);
+    return () => window.removeEventListener(CLOCK_PULSE, on);
+  }, []);
+
+  // ⌥1 to ⌥5 jump to the sections, as the Go menu says.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      const n = /^Digit([1-5])$/.exec(e.code);
+      const row = n && GO[Number(n[1]) - 1];
+      if (!row?.href) return;
+      e.preventDefault();
+      document.querySelector(row.href)?.scrollIntoView();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   return (
-    <header
-      className="fixed inset-x-0 top-0 z-[60] flex h-[var(--menubar-h)] items-center justify-between border-b border-white/[.06] bg-[rgba(12,22,36,.32)] pr-1.5 pl-3 text-[13px] font-medium text-white backdrop-blur-xl backdrop-saturate-150 sm:pl-4"
-    >
-      <nav aria-label="Site" className="flex min-w-0 items-center gap-0.5">
-        <a href="#top" className="flex items-center gap-2 rounded-[5px] px-1.5 py-[3px] font-semibold hover:bg-white/15">
-          <Mark size={14} lit />
-          <span>Margin</span>
-        </a>
-        {NAV.map((n) => (
-          <a key={n.href} href={n.href} className="hidden rounded-[5px] px-2 py-[3px] font-normal text-white/90 hover:bg-white/15 md:block">
-            {n.label}
-          </a>
-        ))}
-      </nav>
-      <div className="flex items-center gap-3">
+    <header className="menubar fixed inset-x-0 top-0 z-[60] flex h-[var(--menubar-h)] items-center justify-between pr-[7px] pl-[7px] text-white">
+      <div aria-hidden className="menubar-shade" />
+      <Menus menus={MENUS} className="hidden sm:flex" onPanel={openPanel} />
+      <Menus menus={[FOLDED]} className="flex sm:hidden" onPanel={openPanel} />
+      <div className="relative flex items-center">
         <StatusIcons />
         <div className="relative">
           <button
@@ -94,13 +164,16 @@ export function MenuBar() {
             aria-expanded={expanded}
             aria-haspopup={heroMode ? undefined : "dialog"}
             aria-label={`${day}, ${time}. ${expanded ? "Close" : "Open"} the Margin panel`}
-            className={`relative rounded-[5px] px-2 py-[3px] whitespace-nowrap tabular-nums transition-colors duration-300 ${expanded ? "bg-white/25" : "hover:bg-white/15"}`}
+            className="menubar-title whitespace-pre tabular-nums"
           >
+            <span ref={pulse} aria-hidden className="clock-pulse" />
             {!seen && (
-              <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[6px] ring-1 ring-white/60" style={{ animation: "ring-pulse 2.4s cubic-bezier(.22,1,.36,1) infinite" }} />
+              <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[7px] bg-white/20" style={{ animation: "ring-pulse 2.4s cubic-bezier(.22,1,.36,1) infinite" }} />
             )}
-            <span className="hidden sm:inline">{day}&nbsp;&nbsp;</span>
-            {time}
+            <span className="relative">
+              <span className="hidden sm:inline">{day}  </span>
+              {time}
+            </span>
           </button>
           <ClockHint hidden={seen || expanded || wide} />
         </div>
@@ -109,11 +182,175 @@ export function MenuBar() {
   );
 }
 
+/** A real menu bar: click a title to open, hover across titles while one is open, full keyboard support. */
+function Menus({ menus, className, onPanel }: { menus: Menu[]; className: string; onPanel: () => void }) {
+  const [open, setOpen] = useState<number | null>(null);
+  const [active, setActive] = useState(-1);
+  const root = useRef<HTMLDivElement>(null);
+  const titles = useRef<(HTMLButtonElement | null)[]>([]);
+  const rows = useRef<(HTMLElement | null)[]>([]);
+
+  const live = (m: number) => menus[m].rows.flatMap((r, i) => (r ? [i] : []));
+
+  const show = useCallback(
+    (m: number | null, row: "first" | "last" | "none" = "none") => {
+      setOpen(m);
+      if (m === null) return setActive(-1);
+      const items = menus[m].rows.flatMap((r, i) => (r ? [i] : []));
+      setActive(row === "first" ? items[0] : row === "last" ? items[items.length - 1] : -1);
+    },
+    [menus],
+  );
+
+  // Keyboard focus follows the highlighted row.
+  useEffect(() => {
+    if (open !== null && active >= 0) rows.current[active]?.focus({ preventScroll: true });
+  }, [open, active]);
+
+  useEffect(() => {
+    if (open === null) return;
+    const away = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) show(null);
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [open, show]);
+
+  const close = (refocus = true) => {
+    const m = open;
+    show(null);
+    if (refocus && m !== null) titles.current[m]?.focus({ preventScroll: true });
+  };
+
+  const onTitleKey = (e: React.KeyboardEvent, m: number) => {
+    const n = menus.length;
+    const go = (to: number) => {
+      titles.current[to]?.focus();
+      if (open !== null) show(to, "first");
+    };
+    if (e.key === "ArrowRight") go((m + 1) % n);
+    else if (e.key === "ArrowLeft") go((m - 1 + n) % n);
+    else if (e.key === "Home") go(0);
+    else if (e.key === "End") go(n - 1);
+    else if (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ") show(m, "first");
+    else if (e.key === "ArrowUp") show(m, "last");
+    else if (e.key === "Escape" && open !== null) close();
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  const onMenuKey = (e: React.KeyboardEvent, m: number) => {
+    const items = live(m);
+    const at = items.indexOf(active);
+    const n = menus.length;
+    if (e.key === "ArrowDown") setActive(items[(at + 1) % items.length]);
+    else if (e.key === "ArrowUp") setActive(items[at <= 0 ? items.length - 1 : at - 1]);
+    else if (e.key === "Home") setActive(items[0]);
+    else if (e.key === "End") setActive(items[items.length - 1]);
+    else if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && n > 1) {
+      const to = (m + (e.key === "ArrowRight" ? 1 : n - 1)) % n;
+      titles.current[to]?.focus({ preventScroll: true });
+      show(to, "first");
+    } else if (e.key === "Escape") close();
+    else if (e.key === "Enter" || e.key === " ") rows.current[active]?.click();
+    else if (e.key === "Tab") return show(null);
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  const pick = (row: NonNullable<Row>) => {
+    show(null);
+    if (row.run === "panel") onPanel();
+  };
+
+  return (
+    <div ref={root} role="menubar" aria-label="Site" className={`relative min-w-0 items-center ${className}`}>
+      {menus.map((menu, m) => {
+        const on = open === m;
+        return (
+          <div key={menu.id} className="relative">
+            <button
+              ref={(el) => {
+                titles.current[m] = el;
+              }}
+              type="button"
+              role="menuitem"
+              aria-haspopup="menu"
+              aria-expanded={on}
+              aria-label={menu.label}
+              tabIndex={m === 0 ? 0 : -1}
+              onClick={(e) => (on ? show(null) : show(m, e.detail === 0 ? "first" : "none"))}
+              onPointerEnter={() => {
+                if (open === null || open === m) return;
+                titles.current[m]?.focus({ preventScroll: true });
+                show(m);
+              }}
+              onKeyDown={(e) => onTitleKey(e, m)}
+              className="menubar-title"
+            >
+              {menu.title}
+            </button>
+            {on && (
+              <div role="menu" aria-label={menu.label} className="mac-menu" onKeyDown={(e) => onMenuKey(e, m)} onPointerLeave={() => setActive(-1)}>
+                {menu.rows.map((row, i) =>
+                  row ? (
+                    <MenuRow
+                        key={row.label}
+                        row={row}
+                        on={active === i}
+                        refFn={(el) => {
+                          rows.current[i] = el;
+                        }}
+                        onHover={() => setActive(i)}
+                        onPick={() => pick(row)}
+                      />
+                  ) : (
+                    <div key={`sep${i}`} role="separator" className="mac-sep" />
+                  ),
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function MenuRow({ row, on, refFn, onHover, onPick }: { row: NonNullable<Row>; on: boolean; refFn: (el: HTMLElement | null) => void; onHover: () => void; onPick: () => void }) {
+  const inner = (
+    <>
+      <span className="truncate">{row.label}</span>
+      {row.external ? (
+        <svg aria-hidden width="9" height="9" viewBox="0 0 9 9" className="mac-hint" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round">
+          <path d="M2.5 1.5h5v5M7.3 1.7 1.5 7.5" />
+        </svg>
+      ) : (
+        row.hint && <span className="mac-hint">{row.hint}</span>
+      )}
+    </>
+  );
+  const common = { role: "menuitem", tabIndex: -1, "data-on": on, onPointerMove: () => !on && onHover(), className: "mac-row" } as const;
+  if (row.href)
+    return (
+      <a ref={refFn} href={row.href} onClick={onPick} {...(row.external ? { target: "_blank", rel: "noopener noreferrer" } : {})} {...common}>
+        {inner}
+      </a>
+    );
+  return (
+    <button ref={refFn} type="button" onClick={onPick} {...common}>
+      {inner}
+    </button>
+  );
+}
+
 function ClockHint({ hidden }: { hidden: boolean }) {
   return (
     <div
       aria-hidden
-      className="pointer-events-none absolute top-[calc(100%+12px)] right-1 flex flex-col items-end transition-opacity duration-500 lg:hidden"
+      className="pointer-events-none absolute top-[calc(100%+12px)] right-1 flex flex-col items-end font-sans transition-opacity duration-500 lg:hidden"
       style={{ opacity: hidden ? 0 : 1 }}
     >
       <svg width="10" height="6" viewBox="0 0 10 6" className="mr-5 -mb-px">

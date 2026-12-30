@@ -14,7 +14,8 @@ const KEYS: { icon: string; name?: string; reason?: string }[] = [
   { icon: "M7.4 6L3.8 10l3.6 4M12.6 6l3.6 4-3.6 4" },
 ];
 const ORDER = [3, 1, 5];
-const STAY = 4600;
+/** One agent asks, gets its click, and the next one asks. */
+const STAY = 1600;
 
 export function Waiting() {
   const reduce = useReduced();
@@ -37,9 +38,9 @@ export function Waiting() {
       stop();
       if (!first) setTurn((t) => (t + 1) % ORDER.length);
       timers = [
-        window.setTimeout(() => setPhase("lit"), first ? 250 : 420),
-        window.setTimeout(() => setPhase("press"), STAY - 900),
-        window.setTimeout(() => setPhase("off"), STAY - 420),
+        window.setTimeout(() => setPhase("lit"), first ? 60 : 180),
+        window.setTimeout(() => setPhase("press"), STAY - 420),
+        window.setTimeout(() => setPhase("off"), STAY - 180),
         window.setTimeout(() => round(false), STAY),
       ];
     };
@@ -47,7 +48,7 @@ export function Waiting() {
       stop();
       if (e.isIntersecting) round(true);
       else setPhase("off");
-    }, { threshold: 0.35 });
+    }, { threshold: 0.2 });
     if (ref.current) io.observe(ref.current);
     return () => {
       stop();

@@ -9,6 +9,8 @@ export const site = {
     "Margin is a free, open source Mac app. Click the menu bar clock and a glass panel opens with your tasks, calendar, AI quota and week.",
   repo: "https://github.com/StampUI/margin",
   license: "https://github.com/StampUI/margin/blob/main/LICENSE",
+  docs: "https://github.com/StampUI/margin#readme",
+  issues: "https://github.com/StampUI/margin/issues/new",
   stampui: "https://stampui.com",
   primary: { label: "View on GitHub", href: "https://github.com/StampUI/margin", external: true },
   install: [

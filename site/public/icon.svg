@@ -2,5 +2,5 @@
   <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#99c9f2"/><stop offset="1" stop-color="#215cb3"/></linearGradient></defs>
   <rect width="64" height="64" rx="15" fill="url(#g)"/>
   <path d="M37 14.6A18.3 18.3 0 1 0 37 49.4Z" fill="#fff"/>
-  <path d="M40.400 14.600A18.3 18.3 0 0 1 40.400 49.400Z" fill="#FF7E50"/>
+  <path d="M40.400 14.600A18.3 18.3 0 0 1 40.400 49.400Z" fill="#fff" fill-opacity=".5"/>
 </svg>

@@ -1,7 +1,7 @@
 import { Desktop } from "@/components/Desktop";
 import { MenuBar } from "@/components/MenuBar";
 import { Hero } from "@/components/Hero";
-import { Statements } from "@/components/Statements";
+import { Gather } from "@/components/Gather";
 import { Story } from "@/components/Story";
 import { Resurface } from "@/components/Resurface";
 import { Private } from "@/components/Private";
@@ -15,7 +15,7 @@ export default function Home() {
       <MenuBar />
       <main>
         <Hero />
-        <Statements />
+        <Gather />
         <Story />
         <Resurface />
         <Waiting />

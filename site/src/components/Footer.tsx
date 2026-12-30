@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { site } from "@/config";
 
 export function Footer() {
@@ -12,6 +13,9 @@ export function Footer() {
           </a>
         </p>
         <nav aria-label="Footer" className="flex gap-6">
+          <Link href="/wallpapers" className="hover:text-white">
+            Wallpapers
+          </Link>
           <a href={site.repo} target="_blank" rel="noopener noreferrer" className="hover:text-white">
             GitHub
           </a>
