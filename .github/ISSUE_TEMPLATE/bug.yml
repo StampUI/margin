@@ -30,7 +30,17 @@ body:
     id: area
     attributes:
       label: Area
-      options: [Clock click or hover, Tasks, Today (Calendar, Reminders), AI accounts, Activity, Composer, Other]
+      options:
+        - Clock click or hover
+        - Tasks
+        - Today (Calendar and Reminders)
+        - AI accounts
+        - Agents waiting
+        - Activity
+        - Composer
+        - Privacy mode
+        - Park text
+        - Other
   - type: textarea
     id: extra
     attributes:

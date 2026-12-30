@@ -5,15 +5,19 @@
 #   scripts/build-app.sh --universal  arm64 + x86_64
 #   scripts/build-app.sh --install    also quit Margin, copy to /Applications and open it
 #
+# The version comes from the VERSION file. The build number is the commit count.
+# Both are written into the built Info.plist; Resources/Info.plist keeps placeholders.
+#
 # Environment:
-#   VERSION               bundle version (default 0.1.0)
 #   MARGIN_SIGN_IDENTITY  codesign identity to use (overrides auto detection)
 #   MARGIN_REQUIRE_DEVELOPER_ID=1  fail unless a Developer ID identity is used
 set -euo pipefail
 
-VERSION="${VERSION:-0.1.0}"
 PRODUCT="Margin"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+VERSION="$(tr -d '[:space:]' < "$ROOT/VERSION")"
+[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "VERSION must look like 1.2.3 (found: $VERSION)" >&2; exit 1; }
+BUILD="$(git -C "$ROOT" rev-list --count HEAD 2>/dev/null || echo 0)"
 DIST="$ROOT/dist"
 APP="$DIST/$PRODUCT.app"
 
@@ -23,14 +27,14 @@ for arg in "$@"; do
   case "$arg" in
     --install) install=1 ;;
     --universal) universal=1 ;;
-    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
     *) echo "Unknown option: $arg" >&2; exit 2 ;;
   esac
 done
 
 cd "$ROOT"
 
-echo "==> Building $PRODUCT $VERSION"
+echo "==> Building $PRODUCT $VERSION ($BUILD)"
 build_args=(-c release --product "$PRODUCT")
 if [[ $universal -eq 1 ]]; then
   build_args+=(--arch arm64 --arch x86_64)
@@ -46,7 +50,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$binary" "$APP/Contents/MacOS/$PRODUCT"
 cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$APP/Contents/Info.plist"
-/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $VERSION" "$APP/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD" "$APP/Contents/Info.plist"
 # Made by scripts/make-icon.sh.
 cp "$ROOT/Resources/AppIcon.icns" "$ROOT/Resources/Assets.car" "$APP/Contents/Resources/"
 # Copy SwiftPM resource bundles, if any target declares resources.
