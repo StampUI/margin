@@ -27,7 +27,7 @@ struct AgentView: View {
             }
             .padding(.horizontal, 8).padding(.bottom, 8)
         }
-        .glass(16, fill: 0.055)
+        .glass(PanelSurface.radius - 10, fill: 0.06)
         .onTapGesture { typing = true }
         .animation(.snappy(duration: 0.25), value: agent.phase)
     }
@@ -54,7 +54,7 @@ struct AgentView: View {
                         }
                     }
                     Spacer(minLength: 6)
-                    Button { agent.stop() } label: { Text("Stop").font(.system(size: 11.5, weight: .medium)).padding(.horizontal, 10).frame(height: 24).glass(8, strength: 0.5, fill: 0.1) }.buttonStyle(.plain)
+                    Button { agent.stop() } label: { Text("Stop").font(.system(size: 11.5, weight: .medium)).padding(.horizontal, 10).frame(height: 24).glass(8, fill: 0.12) }.buttonStyle(.plain)
                 }
             case .finished(let text, let ok):
                 HStack(spacing: 6) {
@@ -72,7 +72,7 @@ struct AgentView: View {
             }
         }
         .padding(.leading, 11).padding(.trailing, 7).padding(.vertical, 8)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(0.07)))
+        .background(RoundedRectangle(cornerRadius: PanelSurface.radius - 14, style: .continuous).fill(.white.opacity(0.06)))
     }
 
     private func answer(_ text: String) -> some View {

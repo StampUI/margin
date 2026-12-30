@@ -6,7 +6,7 @@ private final class GlassPanel: NSPanel {
     override var canBecomeKey: Bool { true }
 }
 
-/// Flush with the right edge of the screen. Only the left side is an edge, so only it is rounded and catches light.
+/// Flush with the right edge of the screen. Only the left side is an edge, so only it is rounded.
 struct PanelSurface: View {
     static let radius: CGFloat = 24
     let model: AppModel
@@ -14,7 +14,7 @@ struct PanelSurface: View {
         let shape = UnevenRoundedRectangle(topLeadingRadius: Self.radius, bottomLeadingRadius: Self.radius, style: .continuous)
         PanelView(model: model)
             .clipShape(shape)
-            .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.36), .white.opacity(0.12)], startPoint: .top, endPoint: .bottom)).padding(.trailing, -1).allowsHitTesting(false))
+            .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.13), .white.opacity(0.05)], startPoint: .top, endPoint: .bottom)).padding(.trailing, -1).allowsHitTesting(false))
     }
 }
 
@@ -93,8 +93,9 @@ final class PanelController {
         model.isOpen = true
         model.refresh()
 
-        let screen = screen(for: clock), full = screen.frame
-        let frame = NSRect(x: full.maxX - Self.width, y: full.minY, width: Self.width, height: screen.visibleFrame.maxY - full.minY)
+        // Ends above the Dock: it reacts to the pointer even through a window that covers it.
+        let screen = screen(for: clock), full = screen.frame, visible = screen.visibleFrame
+        let frame = NSRect(x: full.maxX - Self.width, y: visible.minY, width: Self.width, height: visible.height)
         let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         panel.setFrame(still ? frame : frame.offsetBy(dx: 28, dy: 0), display: true)
         panel.alphaValue = 0

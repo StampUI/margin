@@ -100,7 +100,7 @@ enum Snapshot {
             let shadow = NSShadow()
             shadow.shadowColor = .black.withAlphaComponent(0.35); shadow.shadowBlurRadius = 60
             shadow.set()
-            NSColor(red: 0.06, green: 0.085, blue: 0.13, alpha: 0.74).setFill()
+            NSColor(red: 0.06, green: 0.085, blue: 0.13, alpha: 0.76).setFill()
             NSBezierPath(roundedRect: NSRect(x: panel.minX, y: 0, width: panel.width + radius, height: panel.height), xRadius: radius, yRadius: radius).fill()
             NSGraphicsContext.restoreGraphicsState()
             content.draw(in: panel, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: false, hints: nil)

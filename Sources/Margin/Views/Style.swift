@@ -21,16 +21,12 @@ enum Ink {
     }
 }
 
-/// A one-point edge that catches light from above, like the rim of a sheet of glass.
-struct GlassEdge: ViewModifier {
+/// Depth comes from a lighter fill, never from an outline.
+struct GlassFill: ViewModifier {
     var radius: CGFloat
-    var strength: Double = 1
-    var fill: Double = 0.06
+    var fill: Double
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        content
-            .background(shape.fill(Color.white.opacity(fill)))
-            .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.26 * strength), .white.opacity(0.06 * strength)], startPoint: .top, endPoint: .bottom), lineWidth: 1).allowsHitTesting(false))
+        content.background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Color.white.opacity(fill)))
     }
 }
 
@@ -42,7 +38,6 @@ struct HoverRow: ViewModifier {
         let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
         content
             .background(shape.fill(Color.white.opacity(hovering ? 0.065 : active ? 0.04 : 0)))
-            .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.2), .white.opacity(0.03)], startPoint: .topLeading, endPoint: .bottomTrailing)).opacity(hovering ? 1 : 0).allowsHitTesting(false))
             .contentShape(shape)
             .onHover { hovering = $0 }
             .animation(.easeOut(duration: 0.12), value: hovering)
@@ -50,7 +45,7 @@ struct HoverRow: ViewModifier {
 }
 
 extension View {
-    func glass(_ radius: CGFloat, strength: Double = 1, fill: Double = 0.06) -> some View { modifier(GlassEdge(radius: radius, strength: strength, fill: fill)) }
+    func glass(_ radius: CGFloat, fill: Double = 0.06) -> some View { modifier(GlassFill(radius: radius, fill: fill)) }
     func hoverRow(active: Bool = false) -> some View { modifier(HoverRow(active: active)) }
 }
 
@@ -91,7 +86,7 @@ struct ChipLabel: View {
         }
         .foregroundStyle(color)
         .padding(.horizontal, 8).frame(height: 22)
-        .glass(11, strength: 0.6)
+        .glass(11, fill: 0.075)
         .contentShape(Capsule())
     }
 }
