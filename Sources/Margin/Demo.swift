@@ -1,5 +1,6 @@
 import AppKit
 import MarginCore
+import SwiftUI
 
 enum Demo {
     static let now = Date()
@@ -40,7 +41,7 @@ enum Demo {
                 seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
                 let roll = Double(seed >> 40) / Double(1 << 24)
                 let shape = hour < 13 ? 0.6 : hour < 19 ? 1.0 : 0.7
-                if roll > 0.35, day < 5 || roll > 0.7 { grid.cells[day][hour] = roll * shape * scale }
+                if roll > 0.35, day != 5 || roll > 0.8 { grid.cells[day][hour] = roll * shape * scale }
             }
         }
         return grid
@@ -60,4 +61,85 @@ enum Demo {
         }
         return log
     }()
+}
+
+/// Draws the demo panel over a plain blue scene, straight to a PNG and without showing a window.
+///
+///     TZ=Asia/Tokyo MARGIN_DEMO=1 MARGIN_SNAPSHOT=panel.png MARGIN_SIZE=360x1160 swift run
+///
+/// `TZ` picks a presentable time of day.
+@MainActor
+enum Snapshot {
+    static func write(_ model: AppModel, to path: String) {
+        let size = (ProcessInfo.processInfo.environment["MARGIN_SIZE"] ?? "360x1160").split(separator: "x").compactMap { Double($0) }
+        let canvas = NSSize(width: size[0], height: size[1])
+        // Wide snapshots also get a menu bar, to show where the panel comes from.
+        let bar: CGFloat = canvas.width > 800 ? 34 : 0
+        let panel = NSRect(x: canvas.width - PanelController.width, y: 0, width: PanelController.width, height: canvas.height - bar)
+        let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: -20_000, y: -20_000), size: panel.size), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.appearance = NSAppearance(named: .darkAqua)
+        let host = NSHostingView(rootView: PanelSurface(model: model))
+        host.sizingOptions = []
+        window.contentView = host
+        host.frame = NSRect(origin: .zero, size: panel.size)
+        window.orderFrontRegardless()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+            func bitmap(_ size: NSSize) -> NSBitmapImageRep {
+                let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * 2), pixelsHigh: Int(size.height * 2), bitsPerSample: 8, samplesPerPixel: 4,
+                                           hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+                rep.size = size
+                return rep
+            }
+            let content = bitmap(panel.size), out = bitmap(canvas)
+            host.cacheDisplay(in: host.bounds, to: content)
+            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: out)
+            scene(NSRect(origin: .zero, size: canvas))
+            let radius = PanelSurface.radius
+            NSGraphicsContext.saveGraphicsState()
+            let shadow = NSShadow()
+            shadow.shadowColor = .black.withAlphaComponent(0.35); shadow.shadowBlurRadius = 60
+            shadow.set()
+            NSColor(red: 0.06, green: 0.085, blue: 0.13, alpha: 0.74).setFill()
+            NSBezierPath(roundedRect: NSRect(x: panel.minX, y: 0, width: panel.width + radius, height: panel.height), xRadius: radius, yRadius: radius).fill()
+            NSGraphicsContext.restoreGraphicsState()
+            content.draw(in: panel, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: false, hints: nil)
+            if bar > 0 {
+                let title = NSMutableAttributedString(string: "Click the clock.\n", attributes: [.foregroundColor: NSColor.white])
+                title.append(NSAttributedString(string: "See your day.", attributes: [.foregroundColor: NSColor.white.withAlphaComponent(0.62)]))
+                title.addAttributes([.font: NSFont.systemFont(ofSize: 60, weight: .semibold), .kern: -1.8], range: NSRange(location: 0, length: title.length))
+                title.draw(at: NSPoint(x: 84, y: (canvas.height - title.size().height) / 2))
+                menuBar(NSRect(x: 0, y: canvas.height - bar, width: canvas.width, height: bar))
+            }
+            try? out.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+            exit(0)
+        }
+    }
+
+    private static func menuBar(_ rect: NSRect) {
+        NSColor.black.withAlphaComponent(0.12).setFill()
+        rect.fill(using: .sourceOver)
+        let clock = NSAttributedString(string: Demo.now.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) + "  " + Demo.now.formatted(date: .omitted, time: .shortened),
+                                       attributes: [.font: NSFont.systemFont(ofSize: 13.5, weight: .medium), .foregroundColor: NSColor.white])
+        let size = clock.size(), origin = NSPoint(x: rect.maxX - size.width - 18, y: rect.midY - size.height / 2)
+        NSColor.white.withAlphaComponent(0.24).setFill()
+        NSBezierPath(roundedRect: NSRect(x: origin.x - 9, y: rect.minY + 5, width: size.width + 18, height: rect.height - 10), xRadius: 12, yRadius: 12).fill()
+        clock.draw(at: origin)
+        var x = origin.x - 40
+        for symbol in ["switch.2", "wifi", "battery.75percent"] {
+            guard let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
+                .withSymbolConfiguration(.init(pointSize: 13.5, weight: .medium).applying(.init(paletteColors: [.white]))) else { continue }
+            image.draw(at: NSPoint(x: x - image.size.width / 2, y: rect.midY - image.size.height / 2), from: .zero, operation: .sourceOver, fraction: 1)
+            x -= 36
+        }
+    }
+
+    private static func scene(_ rect: NSRect) {
+        let blue = { (r: CGFloat, g: CGFloat, b: CGFloat) in NSColor(red: r, green: g, blue: b, alpha: 1) }
+        NSGradient(colors: [blue(0.13, 0.27, 0.47), blue(0.23, 0.46, 0.68), blue(0.42, 0.65, 0.82), blue(0.62, 0.79, 0.90)])!.draw(in: rect, angle: 75)
+        for (x, y, size, alpha) in [(0.8, 0.9, 0.7, 0.45), (0.95, 0.45, 0.5, 0.3), (0.55, 0.2, 0.6, 0.2)] {
+            let radius = max(rect.width, rect.height) * size / 2, center = NSPoint(x: rect.width * x, y: rect.height * y)
+            NSGradient(starting: NSColor.white.withAlphaComponent(alpha), ending: .clear)!.draw(fromCenter: center, radius: 0, toCenter: center, radius: radius, options: [])
+        }
+    }
 }

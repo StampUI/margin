@@ -19,7 +19,7 @@ final class UsageStore: ObservableObject {
         timer?.tolerance = 120
     }
 
-    func name(_ account: AccountUsage) -> String { names[account.id] ?? account.name }
+    func name(_ account: AccountUsage) -> String { names[account.id] ?? account.shortName }
 
     func rename(_ id: String, _ name: String) {
         names[id] = name.isEmpty ? nil : name
@@ -27,8 +27,8 @@ final class UsageStore: ObservableObject {
     }
 
     /// The account that can work longest before it hits a limit.
-    func best(for provider: Provider? = nil) -> AccountUsage? {
-        accounts.filter { ($0.provider == provider || provider == nil) && $0.provider != .antigravity && ($0.left() ?? 0) > 0.02 }
+    func best(excluding tried: Set<String> = []) -> AccountUsage? {
+        accounts.filter { !tried.contains($0.id) && $0.provider != .antigravity && ($0.left() ?? 0) > 0.02 }
             .max { ($0.left() ?? 0) < ($1.left() ?? 0) }
     }
 
@@ -56,7 +56,7 @@ enum UsageReader {
             for await item in group { found.append(item) }
             var accounts = found.sorted { $0.0 < $1.0 }.flatMap(\.1)
             // Offline or mid-update: keep the last good reading instead of an empty bar.
-            for index in accounts.indices where accounts[index].windows.isEmpty {
+            for index in accounts.indices where accounts[index].windows.isEmpty && accounts[index].signedOut != true {
                 if let old = previous.first(where: { $0.id == accounts[index].id }) {
                     accounts[index].windows = old.windows
                     accounts[index].readAt = old.readAt
@@ -84,13 +84,16 @@ enum UsageReader {
             for (index, entry) in claudeHomes().enumerated() {
                 group.addTask {
                     guard let before = try? Data(contentsOf: entry.config), UsageParser.claudeProfile(before) != nil else { return (index, nil) }
-                    _ = Shell.capture(tool, ["-p", "/usage", "--output-format", "json", "--no-session-persistence"],
+                    let started = Date()
+                    let answer = Shell.capture(tool, ["-p", "/usage", "--output-format", "json", "--no-session-persistence"],
                                       environment: Shell.environment(for: .claude, home: entry.home))
                     let after = (try? Data(contentsOf: entry.config)) ?? before
                     guard let profile = UsageParser.claudeProfile(after) else { return (index, nil) }
                     let reading = UsageParser.claudeWindows(after)
+                    // The CLI answered yet left an old reading in place: this login no longer works.
+                    let signedOut = answer.contains("\"result\"") && (reading?.readAt ?? .distantPast) < started.addingTimeInterval(-900)
                     return (index, AccountUsage(id: "claude/" + profile.key, provider: .claude, name: profile.email, plan: profile.plan,
-                                                home: entry.home, windows: reading?.windows ?? [], readAt: reading?.readAt))
+                                                home: entry.home, windows: signedOut ? [] : reading?.windows ?? [], readAt: reading?.readAt, signedOut: signedOut))
                 }
             }
             var all: [(Int, AccountUsage)] = []

@@ -1,0 +1,116 @@
+<div align="center">
+
+<img src=".github/assets/icon.png" width="128" alt="Margin icon">
+
+# Margin
+
+**Click the clock. See your day.**
+
+[Install](#install) · [Quick add](#quick-add) · [How it works](docs/how-it-works.md) · [Privacy](PRIVACY.md) · [Changelog](CHANGELOG.md)
+
+![License: MIT](https://img.shields.io/badge/license-MIT-blue) ![macOS 14+](https://img.shields.io/badge/macOS-14%2B-lightgrey)
+
+</div>
+
+<img src=".github/assets/hero.jpg" alt="Margin panel open on the right edge of the screen">
+
+Clicking the menu bar clock normally opens Notification Center. Margin opens a glass side panel on the right edge instead. Hover-to-open is an option. Shift-click still opens Notification Center.
+
+> First version, not released yet. Not notarized yet.
+
+## What it does
+
+<img src=".github/assets/panel.jpg" align="right" width="320" alt="The Margin panel">
+
+- **Summary.** One sentence: meetings and tasks for today.
+- **Tasks.** A big task stays one line. Its steps open with the chevron. The ring fills as steps get done.
+- **Resurfacing.** Overdue and due-today tasks first, then the one task left untouched the longest (7+ days) with an age label like `12d`.
+- **Focus timer** per task, 25 minutes by default. Undo with Cmd+Z.
+- **Today.** Apple Calendar events and due Apple Reminders. A Join button for Zoom, Meet, Teams and Webex links. After the day ends, tomorrow.
+- **AI accounts.** Every signed-in Claude Code account, Codex and Antigravity, with quota left and reset time.
+- **Activity.** 7 days by 24 hours. Apps (time in front, local only) or Agents (Claude Code and Codex steps per hour).
+- **Composer.** Pick a folder, an account and an access level, type a small job. You see live status, then the answer.
+
+Sections can be hidden and reordered.
+
+<br clear="right">
+
+## Install
+
+Build from source for now. You need macOS 14+ and Xcode 16+.
+
+```sh
+git clone https://github.com/StampUI/margin.git
+cd margin
+./scripts/build-app.sh --install
+```
+
+Signed downloads are coming. Until then the app is not notarized.
+
+## Quick add
+
+Type one line in the task field. Margin makes a task, its steps and a due date.
+
+`Northwind website: logo, landing page, brand kit friday`
+
+| You type | You get |
+| --- | --- |
+| `Title: step, step, step` | A task with steps (`Title > step, step` also works) |
+| `... today`, `... tomorrow` | Due that day |
+| `... friday`, `... fri` | Due the next Friday |
+| `... in 3 days`, `... in 2 weeks` | Due that far ahead |
+| `... next week` | Due in 7 days |
+| `... yarın`, `... cuma`, `... 3 gün sonra`, `... haftaya` | The same, in Turkish |
+
+The date goes at the end of the line.
+
+## AI accounts
+
+| Service | How it is found | How quota is read |
+| --- | --- | --- |
+| Claude Code | Every `~/.claude*` folder with a signed-in `.claude.json` | `claude -p "/usage"` |
+| Codex | `~/.codex*` folders with an `auth.json`, if `codex` is installed | `codex app-server` |
+| Antigravity | The `agy` command, if installed | `agy -p "/usage"` |
+
+Quota shows as 28 thin ticks, with the reset time. Margin asks each vendor's own CLI. It never reads a token or credential. Details in [how it works](docs/how-it-works.md#quota).
+
+## Permissions
+
+| Permission | Why | Optional |
+| --- | --- | --- |
+| Accessibility | To take over the clock click | Yes. Hover and the shortcut need none |
+| Calendars | Events in Today | Yes |
+| Reminders | Due reminders in Today | Yes |
+| Notifications | Alerts, such as a finished job | Yes |
+
+## Shortcuts
+
+| Keys | Action |
+| --- | --- |
+| Click the clock | Open the panel |
+| Shift-click the clock | Open Notification Center |
+| Cmd+N, Cmd+Z, Cmd+P, Esc | Add a task, undo, keep the panel open, close |
+| Option+Shift+Space | Open or close the panel (can be changed or turned off in settings) |
+
+## Privacy
+
+- No account, no server, no analytics, no telemetry.
+- Your data is JSON in `~/Library/Application Support/Margin`.
+- Margin never reads a token or credential. Details in [PRIVACY.md](PRIVACY.md).
+
+## Develop
+
+```sh
+swift test               # unit tests for MarginCore
+MARGIN_DEMO=1 swift run  # sample data, nothing read or written
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE)
+
+---
+
+A [StampUI](https://stampui.com) project · [margin.stampui.com](https://margin.stampui.com)

@@ -3,7 +3,8 @@ import AppKit
 /// Finds the system clock in the menu bar and turns clicks or hovers on it into a call.
 ///
 /// Hovering needs no permission. Taking over the click needs Accessibility, because the click has to be
-/// stopped before Notification Center sees it. ⌥-click always goes through to Notification Center.
+/// stopped before Notification Center sees it. ⇧-click opens Notification Center as usual, and ⌥-click keeps
+/// its macOS meaning (Focus).
 final class ClockTrigger: @unchecked Sendable {
     var onClick: (@MainActor (CGRect) -> Void)?
     var onHover: (@MainActor (CGRect) -> Void)?
@@ -116,7 +117,7 @@ final class ClockTrigger: @unchecked Sendable {
         case .leftMouseDown:
             lock.lock(); defer { lock.unlock() }
             swallowUp = false
-            guard clickEnabled, !event.flags.contains(.maskAlternate), Self.inMenuBar(event.location),
+            guard clickEnabled, event.flags.isDisjoint(with: [.maskShift, .maskAlternate, .maskControl, .maskCommand]), Self.inMenuBar(event.location),
                   let clock = Self.clock(near: event.location), clock.contains(event.location) else { return false }
             swallowUp = true
             DispatchQueue.main.async { [onClick] in MainActor.assumeIsolated { onClick?(clock) } }

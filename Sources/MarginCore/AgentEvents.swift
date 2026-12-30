@@ -87,6 +87,12 @@ public enum AgentStream {
         return item["text"] as? String
     }
 
+    /// Failures that belong to the account, not the job. Another account can simply try again.
+    public static func isAccountProblem(_ text: String) -> Bool {
+        let text = text.lowercased()
+        return ["failed to authenticate", "not logged in", "please run /login", "oauth", "hit your", "usage limit", "limit reached"].contains { text.contains($0) }
+    }
+
     public static func short(_ text: String, limit: Int = 42) -> String {
         let line = text.split(separator: "\n").first.map(String.init) ?? text
         return line.count > limit ? line.prefix(limit - 1).trimmingCharacters(in: .whitespaces) + "…" : line

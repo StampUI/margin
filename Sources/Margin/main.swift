@@ -1,0 +1,89 @@
+import AppKit
+import Combine
+import SwiftUI
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private let model = AppModel()
+    private let clock = ClockTrigger()
+    private let hotKey = HotKey()
+    private var panel: PanelController!
+    private var statusItem: NSStatusItem?
+    private var settings: NSWindow?
+    private var bag = Set<AnyCancellable>()
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        if isDemo, let path = ProcessInfo.processInfo.environment["MARGIN_SNAPSHOT"] { return Snapshot.write(model, to: path) }
+        DispatchQueue.global(qos: .utility).async { _ = Shell.path }
+        panel = PanelController(model: model)
+        model.openSettings = { [weak self] in self?.showSettings() }
+        model.agent.onFinish = { [weak self] text, ok in
+            if self?.model.isOpen == false { Notify.send(ok ? "Agent finished" : "Agent stopped", String(text.prefix(160))) }
+        }
+        clock.onClick = { [weak self] in self?.panel.toggle(at: $0) }
+        clock.onHover = { [weak self] in self?.panel.open(at: $0, hover: true) }
+        hotKey.action = { [weak self] in self?.panel.toggle() }
+
+        let preferences = Preferences.shared
+        preferences.$openOnClick.sink { [weak self] in self?.clock.setClick($0 && !isDemo) }.store(in: &bag)
+        preferences.$openOnHover.sink { [weak self] in self?.clock.setHover($0) }.store(in: &bag)
+        preferences.$shortcut.sink { [weak self] in self?.hotKey.set($0) }.store(in: &bag)
+        preferences.$menuBarIcon.sink { [weak self] in self?.setStatusItem($0) }.store(in: &bag)
+
+        let first = !UserDefaults.standard.bool(forKey: "launched")
+        UserDefaults.standard.set(true, forKey: "launched")
+        if first || isDemo { DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { self.panel.open() } }
+        if !first { model.usage.refresh() }
+    }
+
+    /// Opening Margin again from Finder or Raycast shows the panel, so it is reachable even with every trigger off.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool { panel.open(); return false }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        model.focus.stop()
+        model.agent.quit()
+        model.activity.save()
+    }
+
+    private func setStatusItem(_ visible: Bool) {
+        guard visible else { statusItem.map(NSStatusBar.system.removeStatusItem); statusItem = nil; return }
+        guard statusItem == nil else { return }
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        item.button?.image = NSImage(systemSymbolName: "sidebar.right", accessibilityDescription: "Margin")
+        item.button?.target = self
+        item.button?.action = #selector(statusClicked)
+        item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        statusItem = item
+    }
+
+    @objc private func statusClicked() {
+        guard NSApp.currentEvent?.type == .rightMouseUp, let button = statusItem?.button else { panel.toggle(); return }
+        let menu = NSMenu()
+        menu.addItem(withTitle: "Open Margin", action: #selector(openPanel), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: ",").target = self
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Quit Margin", action: #selector(NSApplication.terminate), keyEquivalent: "q")
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.maxY + 4), in: button)
+    }
+
+    @objc private func openPanel() { panel.open() }
+
+    @objc private func showSettings() {
+        panel.close()
+        if settings == nil {
+            let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model)))
+            window.title = "Margin"
+            window.styleMask = [.titled, .closable, .miniaturizable]
+            window.isReleasedWhenClosed = false
+            window.center()
+            settings = window
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        settings?.makeKeyAndOrderFront(nil)
+    }
+}
+
+let delegate = MainActor.assumeIsolated { AppDelegate() }
+NSApplication.shared.setActivationPolicy(.accessory)
+NSApplication.shared.delegate = delegate
+NSApplication.shared.run()

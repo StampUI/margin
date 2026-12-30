@@ -53,6 +53,8 @@ final class AgentRunner: ObservableObject {
     private var process: Process?
     private var session: (id: String, account: AccountUsage)?
     private var run = UUID()
+    /// Accounts that already turned this job down.
+    private var tried = Set<String>()
     private let usage: UsageStore
 
     init(usage: UsageStore) {
@@ -63,8 +65,23 @@ final class AgentRunner: ObservableObject {
             phase = .running("Running npm test"); startedAt = Date().addingTimeInterval(-48); usedAccount = "alex"
             return
         }
+        #if DEBUG
+        // Lets a test drive one real job without touching the interface.
+        if let job = ProcessInfo.processInfo.environment["MARGIN_JOB"] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.trace(job) }
+        }
+        #endif
         if let path = UserDefaults.standard.string(forKey: "agentFolder"), FileManager.default.fileExists(atPath: path) { folder = URL(fileURLWithPath: path) }
     }
+
+    #if DEBUG
+    private func trace(_ job: String) {
+        onFinish = { print("finished ok=\($1):", $0); exit(0) }
+        let watch = $phase.sink { print("phase:", $0); fflush(stdout) }
+        send(job)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 120) { watch.cancel(); exit(1) }
+    }
+    #endif
 
     var isRunning: Bool { if case .running = phase { true } else { false } }
 
@@ -105,7 +122,12 @@ final class AgentRunner: ObservableObject {
         guard !isRunning, let folder else { return }
         lastPrompt = prompt
         startedAt = Date()
-        let account = session?.account ?? usage.accounts.first { $0.id == accountID } ?? usage.best()
+        tried = []
+        start(prompt, in: folder)
+    }
+
+    private func start(_ prompt: String, in folder: URL) {
+        let account = session?.account ?? usage.accounts.first { $0.id == accountID } ?? usage.best(excluding: tried)
         guard let account, let tool = Shell.tool(for: account.provider) else {
             phase = .finished(usage.accounts.isEmpty ? "No AI account found. Sign in to Claude Code or Codex first." : "Every account is at its limit.", ok: false)
             return
@@ -134,6 +156,7 @@ final class AgentRunner: ObservableObject {
         process.currentDirectoryURL = folder
         process.environment = Shell.environment(for: account.provider, home: account.home)
         process.standardInput = input; process.standardOutput = out; process.standardError = errors
+        input.fileHandleForWriting.ignoreBrokenPipe()
         do { try process.run() } catch { phase = .finished(error.localizedDescription, ok: false); return }
         self.process = process
         DispatchQueue.global().async {
@@ -152,7 +175,7 @@ final class AgentRunner: ObservableObject {
             } catch {}
             process.waitUntilExit()
             let stderr = await problem.trimmingCharacters(in: .whitespacesAndNewlines)
-            await self.ended(run: id, answer: answer, stderr: stderr, code: process.terminationStatus)
+            await self.ended(run: id, account: account, answer: answer, stderr: stderr, code: process.terminationStatus)
         }
     }
 
@@ -162,18 +185,26 @@ final class AgentRunner: ObservableObject {
             switch event {
             case .session(let session): self.session = (session, account)
             case .status(let text): if phase != .running(text) { phase = .running(text) }
-            case .finished(let text, let ok): finish(text, ok: ok)
+            case .finished(let text, let ok): finish(text, ok: ok, account: account)
             }
         }
     }
 
-    private func ended(run id: UUID, answer: String?, stderr: String, code: Int32) {
+    private func ended(run id: UUID, account: AccountUsage, answer: String?, stderr: String, code: Int32) {
         guard id == run, isRunning else { return }
-        if code == 0 { finish(answer ?? "Done", ok: true) } else { finish(stderr.isEmpty ? "Stopped with code \(code)" : stderr, ok: false) }
+        if code == 0 { finish(answer ?? "Done", ok: true, account: account) } else { finish(stderr.isEmpty ? "Stopped with code \(code)" : stderr, ok: false, account: account) }
     }
 
-    private func finish(_ text: String, ok: Bool) {
+    private func finish(_ text: String, ok: Bool, account: AccountUsage) {
         process = nil
+        // On Auto, a login that expired or ran out hands the job to the next account.
+        if !ok, accountID == nil, AgentStream.isAccountProblem(text), let folder {
+            tried.insert(account.id)
+            if usage.best(excluding: tried) != nil {
+                session = nil
+                return start(lastPrompt, in: folder)
+            }
+        }
         let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
         phase = .finished(clean.isEmpty ? "Done" : clean, ok: ok)
         onFinish?(clean, ok)

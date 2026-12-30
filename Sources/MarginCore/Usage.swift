@@ -37,11 +37,20 @@ public struct AccountUsage: Codable, Identifiable, Equatable, Sendable {
     public var home: String?
     public var windows: [UsageWindow]
     public var readAt: Date?
+    /// The CLI answered but could not read this login, usually because its session expired.
+    public var signedOut: Bool?
 
     public init(id: String, provider: Provider, name: String, plan: String, home: String? = nil,
-                windows: [UsageWindow] = [], readAt: Date? = nil) {
+                windows: [UsageWindow] = [], readAt: Date? = nil, signedOut: Bool? = nil) {
         self.id = id; self.provider = provider; self.name = name; self.plan = plan
-        self.home = home; self.windows = windows; self.readAt = readAt
+        self.home = home; self.windows = windows; self.readAt = readAt; self.signedOut = signedOut
+    }
+
+    /// Personal mail hosts say nothing, so "alex@gmail.com" reads "alex". A company domain stays.
+    public var shortName: String {
+        let parts = name.split(separator: "@")
+        let personal = ["gmail.com", "icloud.com", "me.com", "outlook.com", "hotmail.com", "yahoo.com", "proton.me"]
+        return parts.count == 2 && personal.contains(parts[1].lowercased()) ? String(parts[0]) : name
     }
 
     /// The window that will stop you first.

@@ -56,6 +56,13 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(UsageWindow(label: "5h", used: 1, resetsAt: day(1)).left(now: now), 0)
     }
 
+    func testShortNameAndAccountProblems() {
+        XCTAssertEqual(AccountUsage(id: "", provider: .claude, name: "alex@gmail.com", plan: "").shortName, "alex")
+        XCTAssertEqual(AccountUsage(id: "", provider: .claude, name: "alex@northwind.co", plan: "").shortName, "alex@northwind.co")
+        XCTAssertTrue(AgentStream.isAccountProblem("Failed to authenticate: OAuth session expired"))
+        XCTAssertFalse(AgentStream.isAccountProblem("npm test failed"))
+    }
+
     func testCodexUsage() throws {
         let out = """
         {"id":1,"result":{"userAgent":"x"}}

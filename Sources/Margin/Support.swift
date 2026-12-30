@@ -92,6 +92,7 @@ enum Shell {
             buffer.append(chunk)
             if let done, done(String(decoding: buffer, as: UTF8.self)) { finish() }
         }
+        stdin.fileHandleForWriting.ignoreBrokenPipe()
         guard (try? process.run()) != nil else { return "" }
         for line in input { try? stdin.fileHandleForWriting.write(contentsOf: Data((line + "\n").utf8)) }
         _ = finished.wait(timeout: .now() + timeout)
@@ -102,6 +103,7 @@ enum Shell {
     }
 }
 
-extension URL {
-    var tildePath: String { (path as NSString).abbreviatingWithTildeInPath }
+extension FileHandle {
+    /// Without this, writing to a tool that already quit would end Margin too.
+    func ignoreBrokenPipe() { _ = fcntl(fileDescriptor, F_SETNOSIGPIPE, 1) }
 }
