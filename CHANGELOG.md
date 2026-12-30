@@ -17,5 +17,7 @@ First version. Not released yet.
 - Agents waiting for you: Claude Code sessions in any app that stopped to ask.
 - Tasks that wait for someone, big tasks that rise early, and turns for forgotten tasks.
 - An estimate of when the 5-hour quota runs out.
+- Light and dark appearance, following the Mac by default.
+- A first window that asks for permissions in one go and opens Margin at login.
 - Optional sync with an Apple Reminders list, for iPhone.
 - Sections can be hidden and reordered.

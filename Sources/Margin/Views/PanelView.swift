@@ -62,7 +62,6 @@ struct PanelView: View {
             }
         }
         .foregroundStyle(Ink.primary)
-        .environment(\.colorScheme, .dark)
         .environment(\.revealed, model.isOpen)
         .background { shortcuts }
         .onExitCommand { model.close() }
@@ -80,7 +79,7 @@ struct PanelView: View {
     }
 }
 
-/// The day in one sentence. Quiet words stay gray, facts are white.
+/// The day in one sentence. Quiet words stay gray, facts stand out.
 struct SummaryView: View {
     @ObservedObject var model: AppModel
     @ObservedObject var tasks: TaskStore
@@ -162,7 +161,7 @@ struct TrustCard: View {
             }
             Spacer()
             Button { ClockTrigger.askForTrust() } label: {
-                Text("Allow").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(.black.opacity(0.88)).padding(.horizontal, 11).frame(height: 24).background(Capsule().fill(.white))
+                Text("Allow").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Ink.inverse).padding(.horizontal, 11).frame(height: 24).background(Capsule().fill(Ink.primary))
             }.buttonStyle(.plain)
         }
         .padding(10).glass(12).padding(.horizontal, 4)

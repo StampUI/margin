@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var panel: PanelController!
     private var statusItem: NSStatusItem?
     private var settings: NSWindow?
+    private var welcome: NSWindow?
     private var bag = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -38,7 +39,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let first = !UserDefaults.standard.bool(forKey: "launched")
         UserDefaults.standard.set(true, forKey: "launched")
-        if first || isDemo { DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { self.panel.open() } }
+        if isDemo { DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { self.panel.open() } } else if !UserDefaults.standard.bool(forKey: "welcomed") {
+            // On from the start, with its switch in the same window: a panel that is gone after a restart is a forgotten panel.
+            if !preferences.launchAtLogin { preferences.launchAtLogin = true }
+            showWelcome()
+        }
         if !first { model.usage.refresh() }
     }
 
@@ -62,11 +67,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         mark(model.sessions.waiting.count)
     }
 
-    /// The menu bar icon turns orange while an agent waits.
+    /// The slice of the menu bar mark turns orange while an agent waits.
     private func mark(_ count: Int) {
         let label = count == 0 ? "Margin" : "Margin, \(count) waiting for you"
-        let image = NSImage(systemSymbolName: "sidebar.right", accessibilityDescription: label)
-        statusItem?.button?.image = count == 0 ? image : image?.withSymbolConfiguration(.init(paletteColors: [.systemOrange]))
+        let image = Mark.menuBar(lit: count > 0)
+        image.accessibilityDescription = label
+        statusItem?.button?.image = image
         statusItem?.button?.toolTip = label
     }
 
@@ -78,6 +84,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Margin", action: #selector(NSApplication.terminate), keyEquivalent: "q")
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.maxY + 4), in: button)
+    }
+
+    private func showWelcome() {
+        let window = NSWindow(contentViewController: NSHostingController(rootView: WelcomeView(model: model) { [weak self] in
+            UserDefaults.standard.set(true, forKey: "welcomed")
+            self?.welcome?.close(); self?.welcome = nil
+            self?.panel.open()
+        }))
+        window.styleMask = [.titled, .closable, .fullSizeContentView]
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
+        window.title = "Margin"
+        window.isMovableByWindowBackground = true
+        window.isReleasedWhenClosed = false
+        window.appearance = Preferences.shared.appearance.appearance
+        window.center()
+        welcome = window
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
     }
 
     @objc private func openPanel() { panel.open() }

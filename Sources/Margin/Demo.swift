@@ -82,11 +82,15 @@ enum Snapshot {
         let canvas = NSSize(width: size[0], height: size[1])
         // Wide snapshots also get a menu bar, to show where the panel comes from.
         let bar: CGFloat = canvas.width > 800 ? 34 : 0
+        // MARGIN_VIEW=welcome draws the first window on its own.
+        if ProcessInfo.processInfo.environment["MARGIN_VIEW"] == "welcome" { return welcome(model, to: path) }
         let panel = NSRect(x: canvas.width - PanelController.width, y: 0, width: PanelController.width, height: canvas.height - bar)
         model.isOpen = true
         let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: -20_000, y: -20_000), size: panel.size), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        window.appearance = NSAppearance(named: .darkAqua)
+        // MARGIN_THEME=light draws the light panel.
+        let light = ProcessInfo.processInfo.environment["MARGIN_THEME"] == "light"
+        window.appearance = NSAppearance(named: light ? .aqua : .darkAqua)
         let host = NSHostingView(rootView: PanelSurface(model: model))
         host.sizingOptions = []
         window.contentView = host
@@ -110,7 +114,7 @@ enum Snapshot {
             let shadow = NSShadow()
             shadow.shadowColor = .black.withAlphaComponent(0.35); shadow.shadowBlurRadius = 60
             shadow.set()
-            (dark ? NSColor(white: 0.06, alpha: 1) : NSColor(red: 0.05, green: 0.07, blue: 0.11, alpha: 0.72)).setFill()
+            (light ? NSColor(red: 0.93, green: 0.95, blue: 0.98, alpha: dark ? 1 : 0.74) : dark ? NSColor(white: 0.06, alpha: 1) : NSColor(red: 0.05, green: 0.07, blue: 0.11, alpha: 0.72)).setFill()
             NSBezierPath(roundedRect: NSRect(x: panel.minX, y: 0, width: panel.width + radius, height: panel.height), xRadius: radius, yRadius: radius).fill()
             NSGraphicsContext.restoreGraphicsState()
             content.draw(in: panel, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: false, hints: nil)
@@ -122,6 +126,22 @@ enum Snapshot {
                 menuBar(NSRect(x: 0, y: canvas.height - bar, width: canvas.width, height: bar))
             }
             try? out.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+            exit(0)
+        }
+    }
+
+    private static func welcome(_ model: AppModel, to path: String) {
+        let light = ProcessInfo.processInfo.environment["MARGIN_THEME"] == "light"
+        let host = NSHostingView(rootView: WelcomeView(model: model) {}.background(light ? Color(white: 0.95) : Color(white: 0.13)))
+        host.appearance = NSAppearance(named: light ? .aqua : .darkAqua)
+        host.frame = NSRect(origin: .zero, size: host.fittingSize)
+        let window = NSWindow(contentRect: host.frame.offsetBy(dx: -20_000, dy: -20_000), styleMask: .borderless, backing: .buffered, defer: false)
+        window.contentView = host
+        window.orderFrontRegardless()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { exit(1) }
+            host.cacheDisplay(in: host.bounds, to: rep)
+            try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
             exit(0)
         }
     }

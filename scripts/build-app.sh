@@ -47,11 +47,8 @@ cp "$binary" "$APP/Contents/MacOS/$PRODUCT"
 cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$APP/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $VERSION" "$APP/Contents/Info.plist"
-if [[ -f "$ROOT/Resources/AppIcon.icns" ]]; then
-  cp "$ROOT/Resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
-else
-  echo "warning: Resources/AppIcon.icns not found, run: swift scripts/make-icon.swift" >&2
-fi
+# Made by scripts/make-icon.sh.
+cp "$ROOT/Resources/AppIcon.icns" "$ROOT/Resources/Assets.car" "$APP/Contents/Resources/"
 # Copy SwiftPM resource bundles, if any target declares resources.
 for bundle in "$bin_dir"/*.bundle; do
   [[ -e "$bundle" ]] && cp -R "$bundle" "$APP/Contents/Resources/"

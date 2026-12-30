@@ -2,15 +2,31 @@ import MarginCore
 import SwiftUI
 
 enum Ink {
-    static let primary = Color.white.opacity(0.95)
-    static let secondary = Color.white.opacity(0.68)
-    static let tertiary = Color.white.opacity(0.48)
-    static let faint = Color.white.opacity(0.1)
+    static let primary = pair((0.05, 0.07, 0.12, 0.94), (1, 1, 1, 0.95))
+    static let secondary = pair((0.05, 0.07, 0.12, 0.72), (1, 1, 1, 0.68))
+    static let tertiary = pair((0.05, 0.07, 0.12, 0.57), (1, 1, 1, 0.48))
+    static let faint = trace(0.1)
+    /// Text on a button filled with `primary`.
+    static let inverse = pair((1, 1, 1, 1), (0, 0, 0, 0.88))
+    /// The brightest point of a light that passes over text.
+    static let shine = pair((0.05, 0.07, 0.12, 1), (1, 1, 1, 1))
 
-    static let pink = Color(red: 0.94, green: 0.31, blue: 0.61)
-    static let orange = Color(red: 0.92, green: 0.53, blue: 0.40)
-    static let green = Color(red: 0.42, green: 0.80, blue: 0.60)
-    static let violet = Color(red: 0.66, green: 0.61, blue: 0.97)
+    static let pink = pair((0.88, 0.20, 0.52, 1), (0.94, 0.31, 0.61, 1))
+    static let orange = pair((0.78, 0.33, 0.17, 1), (0.92, 0.53, 0.40, 1))
+    static let green = pair((0.13, 0.60, 0.40, 1), (0.42, 0.80, 0.60, 1))
+    static let violet = pair((0.42, 0.36, 0.86, 1), (0.66, 0.61, 0.97, 1))
+
+    /// A raised piece of glass. Light glass needs far more white than dark glass to look raised.
+    static func surface(_ level: Double) -> Color { pair((1, 1, 1, min(0.85, level * 6.5)), (1, 1, 1, level)) }
+    /// An empty cell, an unlit tick, a rim.
+    static func trace(_ level: Double) -> Color { pair((0.05, 0.10, 0.22, level * 0.95), (1, 1, 1, level)) }
+
+    private typealias RGBA = (Double, Double, Double, Double)
+    private static func pair(_ light: RGBA, _ dark: RGBA) -> Color {
+        func color(_ c: RGBA) -> NSColor { NSColor(srgbRed: c.0, green: c.1, blue: c.2, alpha: c.3) }
+        let light = color(light), dark = color(dark)
+        return Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light })
+    }
 
     static func of(_ provider: Provider) -> Color {
         switch provider {
@@ -26,7 +42,7 @@ struct GlassFill: ViewModifier {
     var radius: CGFloat
     var fill: Double
     func body(content: Content) -> some View {
-        content.background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Color.white.opacity(fill)))
+        content.background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Ink.surface(fill)))
     }
 }
 
@@ -37,7 +53,7 @@ struct HoverRow: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
         content
-            .background(shape.fill(Color.white.opacity(hovering ? 0.065 : active ? 0.04 : 0)))
+            .background(shape.fill(Ink.surface(hovering ? 0.065 : active ? 0.04 : 0)))
             .contentShape(shape)
             .onHover { hovering = $0 }
             .animation(.easeOut(duration: 0.12), value: hovering)
@@ -100,7 +116,7 @@ struct IconButton: View {
             Image(systemName: symbol).font(.system(size: size, weight: .medium))
                 .foregroundStyle(hovering ? Ink.primary : color)
                 .frame(width: 22, height: 22)
-                .background(Circle().fill(Color.white.opacity(hovering ? 0.1 : 0)))
+                .background(Circle().fill(Ink.surface(hovering ? 0.1 : 0)))
                 .contentShape(Circle())
         }
         .buttonStyle(.plain).onHover { hovering = $0 }.help(label).accessibilityLabel(label)
@@ -128,7 +144,7 @@ struct TickBar: View {
                 let light = GraphicsContext.Shading.linearGradient(Gradient(colors: [color, color.opacity(0.62)]), startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height))
                 for index in 0..<count {
                     let path = Path(roundedRect: CGRect(x: CGFloat(index) * (width + gap), y: 0, width: width, height: size.height), cornerRadius: width / 2)
-                    context.fill(path, with: index < lit ? light : .color(.white.opacity(0.09)))
+                    context.fill(path, with: index < lit ? light : .color(Ink.trace(0.09)))
                 }
             }
         }
@@ -143,11 +159,11 @@ struct ProgressRing: View {
     var size: CGFloat = 15
     var body: some View {
         ZStack {
-            Circle().strokeBorder(Color.white.opacity(hovering ? 0.6 : 0.3), lineWidth: 1.4)
+            Circle().strokeBorder(Ink.trace(hovering ? 0.6 : 0.3), lineWidth: 1.4)
             Circle().inset(by: 0.7).trim(from: 0, to: progress).stroke(Ink.green, style: .init(lineWidth: 1.6, lineCap: .round)).rotationEffect(.degrees(-90))
             if done { Circle().fill(Ink.green) }
             if done || hovering {
-                Image(systemName: "checkmark").font(.system(size: size * 0.5, weight: .bold)).foregroundStyle(done ? .black.opacity(0.8) : Ink.secondary)
+                Image(systemName: "checkmark").font(.system(size: size * 0.5, weight: .bold)).foregroundStyle(done ? Ink.inverse : Ink.secondary)
             }
         }
         .frame(width: size, height: size)

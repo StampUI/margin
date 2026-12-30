@@ -21,8 +21,8 @@ struct AgentView: View {
                 folderMenu; accountMenu; accessMenu
                 Spacer(minLength: 0)
                 Button(action: send) {
-                    Image(systemName: "arrow.up").font(.system(size: 12, weight: .bold)).foregroundStyle(ready ? .black : Ink.tertiary)
-                        .frame(width: 26, height: 26).background(Circle().fill(ready ? .white : .white.opacity(0.1)))
+                    Image(systemName: "arrow.up").font(.system(size: 12, weight: .bold)).foregroundStyle(ready ? Ink.inverse : Ink.tertiary)
+                        .frame(width: 26, height: 26).background(Circle().fill(ready ? Ink.primary : Ink.trace(0.1)))
                 }.buttonStyle(.plain).disabled(!ready).accessibilityLabel("Send")
             }
             .padding(.horizontal, 8).padding(.bottom, 8)
@@ -73,7 +73,7 @@ struct AgentView: View {
             }
         }
         .padding(.leading, 11).padding(.trailing, 7).padding(.vertical, 8)
-        .background(RoundedRectangle(cornerRadius: PanelSurface.radius - 14, style: .continuous).fill(.white.opacity(0.06)))
+        .background(RoundedRectangle(cornerRadius: PanelSurface.radius - 14, style: .continuous).fill(Ink.surface(0.06)))
     }
 
     private func answer(_ text: String) -> some View {
@@ -128,7 +128,7 @@ struct WorkGlyph: View {
                 for index in 0..<9 {
                     let light = still ? 0.6 : pattern.light(dot: index, time: time)
                     let path = Path(roundedRect: CGRect(x: CGFloat(index % 3) * step, y: CGFloat(index / 3) * step, width: dot, height: dot), cornerRadius: dot / 3)
-                    context.fill(path, with: .color(.white.opacity(0.14)))
+                    context.fill(path, with: .color(Ink.trace(0.14)))
                     context.fill(path, with: .color(Ink.violet.opacity(light)))
                 }
             }
@@ -146,7 +146,7 @@ private struct WorkingText: View {
     var body: some View {
         ZStack(alignment: .leading) {
             Text(text).lineLimit(1).truncationMode(.middle)
-                .foregroundStyle(still ? AnyShapeStyle(Ink.primary) : AnyShapeStyle(Color.white.opacity(0.55)))
+                .foregroundStyle(still ? AnyShapeStyle(Ink.primary) : AnyShapeStyle(Ink.tertiary))
                 .overlay { if !still { sweep.mask(alignment: .leading) { Text(text).lineLimit(1).truncationMode(.middle) } } }
                 .id(text)
                 .transition(still ? .opacity : .asymmetric(insertion: .modifier(active: Focus(y: 9, blur: 4, opacity: 0), identity: Focus()),
@@ -161,7 +161,7 @@ private struct WorkingText: View {
             let phase = (timeline.date.timeIntervalSinceReferenceDate / 1.9).truncatingRemainder(dividingBy: 1)
             GeometryReader { proxy in
                 let band = max(60, proxy.size.width * 0.5)
-                LinearGradient(colors: [.clear, .white, .clear], startPoint: .leading, endPoint: .trailing)
+                LinearGradient(colors: [Ink.shine.opacity(0), Ink.shine, Ink.shine.opacity(0)], startPoint: .leading, endPoint: .trailing)
                     .frame(width: band).offset(x: -band + (proxy.size.width + band * 2) * phase)
             }
         }

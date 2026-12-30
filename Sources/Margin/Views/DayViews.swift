@@ -39,7 +39,7 @@ private struct EventRow: View {
             Spacer(minLength: 6)
             if let link = item.link, !tomorrow, soon || hovering {
                 Button { NSWorkspace.shared.open(link) } label: {
-                    Text("Join").font(.system(size: 11, weight: .semibold)).foregroundStyle(.black.opacity(0.88)).padding(.horizontal, 9).frame(height: 20).background(Capsule().fill(.white))
+                    Text("Join").font(.system(size: 11, weight: .semibold)).foregroundStyle(Ink.inverse).padding(.horizontal, 9).frame(height: 20).background(Capsule().fill(Ink.primary))
                 }.buttonStyle(.plain)
             }
             Text(item.allDay ? "All day" : live ? "Now" : item.start.formatted(date: .omitted, time: .shortened))
@@ -296,9 +296,9 @@ struct ActivityView: View {
                         let level = grid.level(day: day, hour: hour, ceiling: ceiling)
                         let arrival = min(1, max(0, reveal * 1.9 - Double(day + hour) / 29 * 0.9))
                         let path = Path(roundedRect: CGRect(x: CGFloat(hour) * (side + gap), y: CGFloat(day) * (side + gap), width: side, height: side), cornerRadius: 3)
-                        context.fill(path, with: .color(.white.opacity(0.05)))
+                        context.fill(path, with: .color(Ink.trace(0.055)))
                         if level > 0 { context.fill(path, with: .color(Ink.pink.opacity([0, 0.32, 0.52, 0.76, 1][level] * arrival))) }
-                        if hovered == Spot(day: day, hour: hour) { context.fill(path, with: .color(.white.opacity(0.35))) }
+                        if hovered == Spot(day: day, hour: hour) { context.fill(path, with: .color(Ink.trace(0.35))) }
                     }
                 }
             }

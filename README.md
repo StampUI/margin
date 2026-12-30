@@ -35,7 +35,7 @@ Clicking the menu bar clock normally opens Notification Center. Margin opens a g
 - **Activity.** 7 days by 24 hours. Apps (time in front, local only) or Agents (Claude Code and Codex steps per hour). The week before you installed it comes from macOS's own display log, so it is never empty.
 - **Composer.** Pick a folder, an account and an access level, type a small job. You see live status, then the answer.
 
-Sections can be hidden and reordered.
+Sections can be hidden and reordered. The panel follows the light or dark appearance of your Mac, or keeps the one you pick.
 
 <br clear="right">
 
@@ -81,12 +81,14 @@ Quota shows as 28 thin ticks, with the reset time. Margin asks each vendor's own
 
 ## Permissions
 
+On first launch, one window asks for these, one after another. It also turns on **Open at login**, with the switch right there.
+
 | Permission | Why | Optional |
 | --- | --- | --- |
 | Accessibility | To take over the clock click | Yes. Hover and the shortcut need none |
 | Calendars | Events in Today | Yes |
 | Reminders | Due reminders in Today, and tasks on your iPhone | Yes |
-| Notifications | Alerts, such as a finished job | Yes |
+| Notifications | When an agent finishes | Yes |
 
 ## Shortcuts
 

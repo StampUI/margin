@@ -5,6 +5,7 @@ import SwiftUI
 struct Atmosphere: View {
     var hour: Int
     var strength: Double
+    @Environment(\.colorScheme) private var scheme
 
     private var palette: (high: Color, mid: Color, low: Color) {
         func c(_ r: Double, _ g: Double, _ b: Double) -> Color { Color(red: r, green: g, blue: b) }
@@ -26,8 +27,8 @@ struct Atmosphere: View {
                 glow(colors.low.opacity(0.65), at: .init(x: 1.0, y: 0.62), radius: size.width * 1.1)
                 glow(colors.mid.opacity(0.26), at: .init(x: 0.1, y: 1.03), radius: size.width * 0.95)
             }
-            .opacity(strength)
-            .overlay { Image(nsImage: Self.grain).resizable(resizingMode: .tile).opacity(0.055).blendMode(.plusLighter) }
+            .saturation(scheme == .dark ? 1 : 1.25).opacity(scheme == .dark ? strength : strength * 0.62)
+            .overlay { Image(nsImage: Self.grain).resizable(resizingMode: .tile).opacity(scheme == .dark ? 0.055 : 0.045).blendMode(scheme == .dark ? .plusLighter : .multiply) }
         }
         .allowsHitTesting(false).accessibilityHidden(true)
     }

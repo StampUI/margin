@@ -25,6 +25,7 @@ struct SettingsView: View {
             }
             Section("Panel") {
                 TextField("Your name", text: $preferences.name)
+                Picker("Appearance", selection: $preferences.appearance) { ForEach(Appearance.allCases) { Text($0.rawValue).tag($0) } }
                 LabeledContent("Glass") {
                     HStack { Text("Clear").foregroundStyle(.secondary); Slider(value: $preferences.tint, in: 0.15...0.85); Text("Solid").foregroundStyle(.secondary) }
                 }

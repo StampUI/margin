@@ -28,6 +28,19 @@ enum Shortcut: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+enum Appearance: String, CaseIterable, Identifiable {
+    case auto = "Match Mac", light = "Light", dark = "Dark"
+    var id: String { rawValue }
+    /// `nil` follows the system.
+    var appearance: NSAppearance? {
+        switch self {
+        case .auto: nil
+        case .light: NSAppearance(named: .aqua)
+        case .dark: NSAppearance(named: .darkAqua)
+        }
+    }
+}
+
 @MainActor
 final class Preferences: ObservableObject {
     static let shared = Preferences()
@@ -42,6 +55,7 @@ final class Preferences: ObservableObject {
     @Published var watchAgents: Bool { didSet { store.set(watchAgents, forKey: "watchAgents") } }
     @Published var syncReminders: Bool { didSet { store.set(syncReminders, forKey: "syncReminders") } }
     var remindersList: String { get { store.string(forKey: "remindersList") ?? "" } set { store.set(newValue, forKey: "remindersList") } }
+    @Published var appearance: Appearance { didSet { store.set(appearance.rawValue, forKey: "appearance") } }
     @Published var tint: Double { didSet { store.set(tint, forKey: "tint") } }
     @Published var glow: Double { didSet { store.set(glow, forKey: "glow") } }
     @Published var focusMinutes: Int { didSet { store.set(focusMinutes, forKey: "focusMinutes") } }
@@ -60,6 +74,7 @@ final class Preferences: ObservableObject {
         agentEnabled = store.bool(forKey: "agentEnabled")
         watchAgents = store.bool(forKey: "watchAgents")
         syncReminders = store.bool(forKey: "syncReminders")
+        appearance = Appearance(rawValue: store.string(forKey: "appearance") ?? "") ?? .auto
         tint = store.double(forKey: "tint")
         glow = store.double(forKey: "glow")
         focusMinutes = store.integer(forKey: "focusMinutes")

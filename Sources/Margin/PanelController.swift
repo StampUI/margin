@@ -63,7 +63,6 @@ final class PanelController: NSObject {
         panel.hasShadow = false
         panel.hidesOnDeactivate = false
         panel.animationBehavior = .none
-        panel.appearance = NSAppearance(named: .darkAqua)
         panel.title = "Margin"
 
         let glass = NSVisualEffectView()
@@ -95,9 +94,19 @@ final class PanelController: NSObject {
         panel.contentView = container
 
         model.close = { [weak self] in self?.close() }
-        Preferences.shared.$tint.sink { [weak self] value in
-            self?.tint.layer?.backgroundColor = NSColor(red: 0.03, green: 0.03, blue: 0.045, alpha: value).cgColor
-        }.store(in: &bag)
+        Preferences.shared.$appearance.sink { [weak self] in self?.panel.appearance = $0.appearance }.store(in: &bag)
+        Preferences.shared.$tint.map { _ in () }.merge(with: panel.publisher(for: \.effectiveAppearance).map { _ in () })
+            .receive(on: DispatchQueue.main).sink { [weak self] in self?.paint() }.store(in: &bag)
+        paint()
+    }
+
+    private func paint() {
+        tint.layer?.backgroundColor = Self.tint(panel.effectiveAppearance, Preferences.shared.tint).cgColor
+    }
+
+    /// How solid the glass is. Light glass starts out brighter, so the same setting needs less.
+    static func tint(_ appearance: NSAppearance, _ value: Double) -> NSColor {
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor(red: 0.03, green: 0.03, blue: 0.045, alpha: value) : NSColor(red: 0.95, green: 0.97, blue: 1, alpha: value)
     }
 
     /// Rounded on the left, square where it meets the edge of the screen.
