@@ -151,7 +151,7 @@ struct TrustCard: View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Open Margin from the clock").font(.system(size: 12.5, weight: .medium))
-                Text("Turn on Margin in Accessibility.").font(.system(size: 11)).foregroundStyle(Ink.secondary)
+                Text("Turn on Margin under Accessibility.").font(.system(size: 11)).foregroundStyle(Ink.secondary)
             }
             Spacer()
             Button { ClockTrigger.askForTrust() } label: {

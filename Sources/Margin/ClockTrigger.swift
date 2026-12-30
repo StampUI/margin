@@ -8,6 +8,7 @@ import AppKit
 final class ClockTrigger: @unchecked Sendable {
     var onClick: (@MainActor (CGRect) -> Void)?
     var onHover: (@MainActor (CGRect) -> Void)?
+    var onTrustChange: (@MainActor (Bool) -> Void)?
 
     private let lock = NSLock()
     private var clickEnabled = false
@@ -24,6 +25,8 @@ final class ClockTrigger: @unchecked Sendable {
     static func askForTrust() {
         let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
         AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
+        // macOS shows its own prompt only once, so always take the user to the switch as well.
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
     }
 
     // MARK: Finding the clock
@@ -71,7 +74,9 @@ final class ClockTrigger: @unchecked Sendable {
             startTapIfTrusted()
             // Accessibility can be granted or revoked at any time. A tap left running without it would stall clicks.
             watchdog = .scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
-                if Self.isTrusted { self?.startTapIfTrusted() } else { self?.stopTap() }
+                let trusted = Self.isTrusted
+                if trusted { self?.startTapIfTrusted() } else { self?.stopTap() }
+                MainActor.assumeIsolated { self?.onTrustChange?(trusted) }
             }
             watchdog?.tolerance = 0.5
         } else { stopTap() }

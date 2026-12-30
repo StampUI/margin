@@ -22,6 +22,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         clock.onClick = { [weak self] in self?.panel.toggle(at: $0) }
         clock.onHover = { [weak self] in self?.panel.open(at: $0, hover: true) }
+        clock.onTrustChange = { [weak self] trusted in
+            if let model = self?.model, model.needsTrust == trusted { model.needsTrust = !trusted }
+        }
         hotKey.action = { [weak self] in self?.panel.toggle() }
 
         let preferences = Preferences.shared
