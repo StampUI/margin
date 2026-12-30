@@ -44,6 +44,14 @@ Any action on a task counts as a touch.
 
 Quick add parsing is in [QuickAdd.swift](../Sources/MarginCore/QuickAdd.swift).
 
+## Privacy mode
+
+[Privacy.swift](../Sources/Margin/Privacy.swift). Anything can be marked: a section with the eye on its header, a row with a right-click, or everything with the eye at the top or Cmd+B. Marks are kept between launches. A click on a blurred row shows it until the panel closes.
+
+Every 5 seconds, and right before the panel opens, Margin asks Core Audio which apps are using the microphone. If one of them is a call app or a browser, everything is blurred until the call ends or you press the eye. Dictation tools and recorders do not count. This needs macOS 14.2 and no permission. A call without a microphone is not noticed.
+
+Hidden text is not drawn at all: plain bars take its place, and those are blurred. The number of tasks and meetings stays visible.
+
 ## Parking text
 
 [DraftStore.swift](../Sources/Margin/DraftStore.swift). One shortcut, Option+Shift+X by default.

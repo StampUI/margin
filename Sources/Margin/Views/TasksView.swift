@@ -43,8 +43,11 @@ struct TasksView: View {
         TaskRow(task: task, store: store, focus: focus, expanded: expanded == task.id, renaming: renaming == task.id,
                 toggle: { withAnimation(.snappy(duration: 0.25)) { expanded = expanded == task.id ? nil : task.id } },
                 rename: { renaming = $0 ? task.id : nil })
+        .veil(Self.key(task), in: .tasks)
+        .contextMenu { if Privacy.shared.hides(Self.key(task), in: .tasks) { VeilButton(key: Self.key(task)) } }
         .transition(.opacity.combined(with: .move(edge: .top)))
     }
+    static func key(_ task: TaskItem) -> String { "task:\(task.id)" }
 
     private func more(_ title: String, _ action: @escaping () -> Void) -> some View {
         Button { withAnimation(.snappy(duration: 0.25), action) } label: {
@@ -185,6 +188,7 @@ private struct TaskRow: View {
             Button("No date") { store.setDue(task.id, nil) }
         }
         if task.focusSeconds >= 60 { Text("Focused \(Format.duration(task.focusSeconds))") }
+        VeilButton(key: TasksView.key(task))
         Divider()
         Button("Delete", role: .destructive) { store.delete(task.id) }
     }

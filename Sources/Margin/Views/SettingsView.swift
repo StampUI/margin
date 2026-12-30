@@ -59,6 +59,10 @@ struct SettingsView: View {
                 Picker("Length", selection: $preferences.focusMinutes) { ForEach([15, 25, 45, 60, 90], id: \.self) { Text("\($0) min").tag($0) } }
             }
             Section("Privacy") {
+                Toggle(isOn: $preferences.blurInCalls) {
+                    Text("Blur during calls")
+                    Text("When a call app or browser uses the microphone. The eye in the panel shows everything again.")
+                }
                 Toggle(isOn: $preferences.trackApps) {
                     Text("Count time in apps")
                     Text("App names and minutes, kept on this Mac.")

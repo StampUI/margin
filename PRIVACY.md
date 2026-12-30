@@ -23,6 +23,7 @@ Settings are in the app's normal macOS preferences.
 - **Apple Calendar and Reminders**, only if you allow it. Used to fill Today. If you turn on the Reminders sync, your task titles and days are written to a list named Margin, which iCloud may sync to your other devices.
 - **Running Claude Code sessions**, by asking `claude agents --json`: the folder and whether it waits for you. Nothing is stored.
 - **Other tools' folders**: `~/.claude*/.claude.json` (account email, plan, recent folders and the quota the CLI writes), `~/.claude*/projects` and `~/.codex*/sessions` (counted per hour for the Agents view).
+- **Which apps use the microphone**, to blur the panel during a call. Only the app names, never the sound. Nothing is stored. Turn it off in settings.
 - **The clipboard**, only when you park text or put it back. Margin moves the text through it and restores what was there. Never in the background.
 - **The front app**, every 15 seconds while you are active, for the Apps view.
 - **macOS's power log** (`pmset -g log`), only for the times the display turned on and off, to show the week before you installed Margin.

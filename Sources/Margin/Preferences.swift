@@ -66,19 +66,22 @@ final class Preferences: ObservableObject {
     @Published var focusMinutes: Int { didSet { store.set(focusMinutes, forKey: "focusMinutes") } }
     @Published var shortcut: Shortcut { didSet { store.set(shortcut.rawValue, forKey: "shortcut") } }
     @Published var parkShortcut: ParkShortcut { didSet { store.set(parkShortcut.rawValue, forKey: "parkShortcut") } }
+    /// Put everything out of focus while a call is on.
+    @Published var blurInCalls: Bool { didSet { store.set(blurInCalls, forKey: "blurInCalls") } }
     @Published var name: String { didSet { store.set(name, forKey: "name") } }
     @Published var order: [PanelSection] { didSet { store.set(order.map(\.rawValue), forKey: "order") } }
     @Published var hidden: Set<PanelSection> { didSet { store.set(hidden.map(\.rawValue), forKey: "hidden") } }
 
     private init() {
         store.register(defaults: ["openOnClick": true, "openOnHover": false, "menuBarIcon": true, "trackApps": true,
-                                  "agentEnabled": true, "watchAgents": true, "tint": 0.5, "glow": 0.8, "focusMinutes": 25])
+                                  "agentEnabled": true, "watchAgents": true, "blurInCalls": true, "tint": 0.5, "glow": 0.8, "focusMinutes": 25])
         openOnClick = store.bool(forKey: "openOnClick")
         openOnHover = store.bool(forKey: "openOnHover")
         menuBarIcon = store.bool(forKey: "menuBarIcon")
         trackApps = store.bool(forKey: "trackApps")
         agentEnabled = store.bool(forKey: "agentEnabled")
         watchAgents = store.bool(forKey: "watchAgents")
+        blurInCalls = store.bool(forKey: "blurInCalls")
         syncReminders = store.bool(forKey: "syncReminders")
         appearance = Appearance(rawValue: store.string(forKey: "appearance") ?? "") ?? .auto
         tint = store.double(forKey: "tint")

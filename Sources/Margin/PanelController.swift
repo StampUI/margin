@@ -128,6 +128,8 @@ final class PanelController: NSObject {
 
     func open(at clock: CGRect? = nil, hover: Bool = false) {
         guard !model.isOpen else { return }
+        // Before anything shows: a call may have started a second ago.
+        Privacy.shared.checkCall()
         anchor = clock
         openedByHover = hover
         // Ends above the Dock: it reacts to the pointer even through a window that covers it.
@@ -153,6 +155,7 @@ final class PanelController: NSObject {
     func close() {
         guard model.isOpen else { return }
         model.isOpen = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in if self?.model.isOpen == false { Privacy.shared.panelClosed() } }
         model.pinned = false
         closedAt = Date()
         if let outside { NSEvent.removeMonitor(outside) }

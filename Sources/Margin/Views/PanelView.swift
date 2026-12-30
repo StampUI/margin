@@ -74,6 +74,7 @@ struct PanelView: View {
             Button("Undo") { model.tasks.undo() }.keyboardShortcut("z")
             Button("Settings") { model.openSettings() }.keyboardShortcut(",")
             Button("Close") { model.close() }.keyboardShortcut("w")
+            Button("Blur everything") { Privacy.shared.toggleAll() }.keyboardShortcut("b")
             Button("Keep open") { model.pinned.toggle() }.keyboardShortcut("p")
         }
         .opacity(0).accessibilityHidden(true)
@@ -87,6 +88,7 @@ struct SummaryView: View {
     @ObservedObject var calendar: CalendarStore
     @ObservedObject var focus: FocusTimer
     @ObservedObject var preferences = Preferences.shared
+    @ObservedObject private var privacy = Privacy.shared
 
     var body: some View {
         TimelineView(.everyMinute) { _ in
@@ -95,12 +97,13 @@ struct SummaryView: View {
                     Text(Date().formatted(.dateTime.weekday(.wide))).foregroundStyle(Ink.primary)
                     Text(" " + Date().formatted(.dateTime.day().month(.wide))).foregroundStyle(Ink.tertiary)
                     Spacer()
+                    IconButton(symbol: privacy.all ? "eye.slash" : "eye", label: privacy.all ? privacy.inCall ? "Blurred during your call. Show all" : "Show all" : "Blur everything", color: privacy.all ? Ink.primary : Ink.tertiary) { privacy.toggleAll() }
                     IconButton(symbol: model.pinned ? "pin.fill" : "pin", label: "Keep open", color: model.pinned ? Ink.primary : Ink.tertiary) { model.pinned.toggle() }
                     IconButton(symbol: "slider.horizontal.3", label: "Settings") { model.openSettings() }
                 }
                 .font(.system(size: 12, weight: .medium)).frame(height: 22)
                 sentence.font(.system(size: 20, weight: .semibold)).tracking(-0.45).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
-                if focus.isRunning { FocusBar(focus: focus, live: model.isOpen) }
+                if focus.isRunning { FocusBar(focus: focus, live: model.isOpen).veil(focus.taskID.map { "task:\($0)" } ?? "focus", in: .tasks) }
             }
         }
         .padding(.leading, 8)
@@ -127,8 +130,9 @@ struct SummaryView: View {
         }
         if let next = meetings.first {
             let wait = next.start.timeIntervalSinceNow
-            if wait <= 0 { text = text + dim(" ") + Text(next.title).foregroundStyle(Ink.primary) + dim(" is on now.") }
-            else if wait < 3_600 { text = text + dim(" ") + Text(next.title).foregroundStyle(Ink.primary) + dim(" starts in \(max(1, Int((wait / 60).rounded())))\u{00A0}min.") }
+            let title = privacy.hides("day:\(next.id)", in: .today) ? "Your next one" : next.title
+            if wait <= 0 { text = text + dim(" ") + Text(title).foregroundStyle(Ink.primary) + dim(" is on now.") }
+            else if wait < 3_600 { text = text + dim(" ") + Text(title).foregroundStyle(Ink.primary) + dim(" starts in \(max(1, Int((wait / 60).rounded())))\u{00A0}min.") }
         }
         return text
     }

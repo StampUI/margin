@@ -70,6 +70,7 @@ struct SectionHeader<Trailing: View>: View {
     var title: String?
     var count: Int?
     @ViewBuilder var trailing: Trailing
+    @State private var hovering = false
 
     var body: some View {
         HStack(spacing: 6) {
@@ -78,11 +79,12 @@ struct SectionHeader<Trailing: View>: View {
                 Text("\(count)").font(.system(size: 11.5, weight: .medium)).monospacedDigit().foregroundStyle(Ink.tertiary).contentTransition(.numericText())
             }
             Spacer()
+            SectionEye(section: section, hovering: hovering)
             trailing
         }
         .foregroundStyle(Ink.secondary)
         .padding(.horizontal, 8)
-        .frame(height: 26)
+        .frame(height: 26).contentShape(Rectangle()).onHover { hovering = $0 }
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isHeader)
     }

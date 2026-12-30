@@ -89,6 +89,10 @@ enum Snapshot {
         model.isOpen = true
         let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: -20_000, y: -20_000), size: panel.size), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
+        // MARGIN_BLUR=all or MARGIN_BLUR=tasks,accounts shows the privacy mode.
+        for part in (ProcessInfo.processInfo.environment["MARGIN_BLUR"] ?? "").split(separator: ",").map(String.init) {
+            if part == "all" { Privacy.shared.toggleAll() } else if let section = PanelSection(rawValue: part) { Privacy.shared.toggle(section) }
+        }
         // MARGIN_THEME=light draws the light panel.
         let light = ProcessInfo.processInfo.environment["MARGIN_THEME"] == "light"
         window.appearance = NSAppearance(named: light ? .aqua : .darkAqua)
@@ -96,8 +100,22 @@ enum Snapshot {
         host.sizingOptions = []
         window.contentView = host
         host.frame = NSRect(origin: .zero, size: panel.size)
+        // MARGIN_COMPOSITED=1 reads the window back from macOS, with live blurs, instead of drawing it. It sits below the desktop meanwhile.
+        let composited = ProcessInfo.processInfo.environment["MARGIN_COMPOSITED"] == "1"
+        if composited, let screen = NSScreen.main {
+            window.level = .init(Int(CGWindowLevelForKey(.desktopWindow)) - 1)
+            window.setFrameOrigin(screen.frame.origin)
+        }
         window.orderFrontRegardless()
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+            if composited {
+                typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+                if let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage"),
+                   let image = unsafeBitCast(symbol, to: Capture.self)(.null, CGWindowListOption.optionIncludingWindow.rawValue, UInt32(window.windowNumber), CGWindowImageOption.boundsIgnoreFraming.rawValue)?.takeRetainedValue() {
+                    try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+                }
+                exit(0)
+            }
             func bitmap(_ size: NSSize) -> NSBitmapImageRep {
                 let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * 2), pixelsHigh: Int(size.height * 2), bitsPerSample: 8, samplesPerPixel: 4,
                                            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!

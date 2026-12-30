@@ -1,6 +1,11 @@
 import MarginCore
 import SwiftUI
 
+private extension View {
+    /// A row with no menu of its own: right-click blurs it.
+    func veiledRow(_ key: String, in section: PanelSection? = nil) -> some View { veil(key, in: section).contextMenu { VeilButton(key: key) } }
+}
+
 struct TodayView: View {
     @ObservedObject var store: CalendarStore
 
@@ -14,8 +19,8 @@ struct TodayView: View {
                             .foregroundStyle(Ink.secondary).padding(.horizontal, 8).frame(height: 32).hoverRow()
                     }.buttonStyle(.plain)
                 } else {
-                    ForEach(store.reminders.prefix(3)) { ReminderRow(item: $0, store: store) }
-                    ForEach(store.events.prefix(4)) { EventRow(item: $0, store: store, tomorrow: store.showsTomorrow) }
+                    ForEach(store.reminders.prefix(3)) { item in ReminderRow(item: item, store: store).veiledRow("day:\(item.id)", in: .today) }
+                    ForEach(store.events.prefix(4)) { item in EventRow(item: item, store: store, tomorrow: store.showsTomorrow).veiledRow("day:\(item.id)", in: .today) }
                     if store.events.isEmpty, store.reminders.isEmpty {
                         Text("Nothing scheduled").font(.system(size: 12.5)).foregroundStyle(Ink.tertiary).padding(.horizontal, 8).frame(height: 28)
                     }
@@ -92,6 +97,7 @@ struct WaitingView: View {
         .padding(.leading, 7).padding(.trailing, 10).frame(height: 38).hoverRow()
         .onTapGesture { store.open(item) }
         .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
+        .veiledRow("agent:\(item.session.folder)")
     }
 }
 
@@ -142,12 +148,14 @@ private struct DraftRow: View {
         .contextMenu {
             Button("Put back") { model.close(); store.putBack(draft.id, after: 0.35) }
             Button("Copy") { store.copy(draft.id) }
+            VeilButton(key: "park:\(draft.id)")
             Button("Make it a task") { if model.tasks.add(draft.title) != nil { store.delete(draft.id) } }
             Divider()
             Button("Delete", role: .destructive) { store.delete(draft.id) }
         }
         .help(String(draft.text.prefix(600)))
         .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton).accessibilityLabel("Parked text: \(draft.title)")
+        .veil("park:\(draft.id)")
     }
 }
 
@@ -183,7 +191,7 @@ struct AccountsView: View {
                 if store.accounts.isEmpty {
                     Text(store.isRefreshing ? "Looking for accounts" : "No Claude Code, Codex or Antigravity found").font(.system(size: 12.5)).foregroundStyle(Ink.tertiary).padding(.horizontal, 8).frame(height: 28)
                 }
-                ForEach(showAll ? all : Array(ready)) { account in row(account).transition(.opacity) }
+                ForEach(showAll ? all : Array(ready)) { account in row(account).veil("account:\(account.id)", in: .accounts).transition(.opacity) }
                 if rest > 0 {
                     Button { withAnimation(.snappy(duration: 0.25)) { showAll.toggle() } } label: {
                         Text(showAll ? "Show less" : "\(rest) more").font(.system(size: 11.5)).foregroundStyle(Ink.tertiary)
@@ -230,6 +238,7 @@ struct AccountsView: View {
         .contextMenu {
             if account.provider != .antigravity { Button("Use for agent") { agent.accountID = account.id } }
             Button("Rename") { rename(account) }
+            VeilButton(key: "account:\(account.id)")
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(account.provider.title), \(store.name(account)), \(left.map { "\(Int($0 * 100)) percent left" } ?? "no reading"), \(detail(account))")
@@ -291,7 +300,7 @@ struct ActivityView: View {
                 }
                 Text(caption(grid, apps: apps)).font(.system(size: 11)).monospacedDigit().foregroundStyle(Ink.tertiary)
                 if apps { topApps }
-            }.padding(.horizontal, 8)
+            }.padding(.horizontal, 8).veil("activity", in: .activity)
         }
     }
 

@@ -113,6 +113,13 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(Drafts.tidy((0..<40).map { draft("\($0)", "a", Double($0)) }, now: now).count, 40)
     }
 
+    func testOnlyCallAppsCountAsACall() {
+        XCTAssertTrue(CallApps.inCall(microphone: ["com.google.Chrome.helper"]))
+        XCTAssertTrue(CallApps.inCall(microphone: ["com.apple.CoreSpeech", "us.zoom.xos"]))
+        XCTAssertFalse(CallApps.inCall(microphone: ["com.apple.VoiceMemos", "com.apple.CoreSpeech"]))
+        XCTAssertFalse(CallApps.inCall(microphone: []))
+    }
+
     // MARK: Reminders
 
     /// Runs one round of sync against a pretend Reminders list.

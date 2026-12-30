@@ -13,12 +13,12 @@ struct AgentView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if agent.phase != .idle { status.padding(4).transition(.opacity.combined(with: .move(edge: .bottom))) }
+            if agent.phase != .idle { status.haze().padding(4).transition(.opacity.combined(with: .move(edge: .bottom))) }
             TextField("", text: $prompt, prompt: Text(agent.phase == .idle ? "Hand off a small job" : "Follow up").foregroundStyle(Ink.tertiary), axis: .vertical)
                 .textFieldStyle(.plain).font(.system(size: 13)).lineLimit(1...6).focused($typing).onSubmit(send)
                 .padding(.horizontal, 12).padding(.top, 11).padding(.bottom, 9).accessibilityLabel("Job for the agent")
             HStack(spacing: 5) {
-                folderMenu; accountMenu; accessMenu
+                folderMenu.haze(); accountMenu.haze(); accessMenu
                 Spacer(minLength: 0)
                 Button(action: send) {
                     Image(systemName: "arrow.up").font(.system(size: 12, weight: .bold)).foregroundStyle(ready ? Ink.inverse : Ink.tertiary)

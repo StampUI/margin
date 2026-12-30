@@ -29,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if let model = self?.model, model.needsTrust == trusted { model.needsTrust = !trusted }
         }
         hotKey.action = { [weak self] in self?.panel.toggle() }
+        Privacy.shared.start()
         parkKey.action = { [weak self] in self?.model.drafts.toggle() }
 
         let preferences = Preferences.shared

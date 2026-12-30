@@ -25,7 +25,7 @@ final class DraftStore: ObservableObject {
             let app = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
             if !Self.terminals.contains(app ?? ""), let draft = await take(from: app) {
                 drafts = Drafts.tidy([draft] + drafts); save()
-                note.show("Parked", draft.title)
+                note.show("Parked", Privacy.shared.all ? nil : draft.title)
             } else if let draft = Drafts.next(drafts, app: app) {
                 await paste(draft)
             } else { note.show("Nothing to park", nil) }
