@@ -1,0 +1,163 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --color-ink: #060708;
+  --color-ink-2: #0b0c0e;
+  --color-pink: #f0509b;
+  --color-claude: #d97757;
+  --color-green: #5bb98b;
+  --color-violet: #9b8cf0;
+  --color-dim: #9a9ca3;
+  --color-faint: #7d8088;
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root {
+  color-scheme: dark;
+  --menubar-h: 30px;
+}
+
+html {
+  background: var(--color-ink);
+  color: #fff;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  overflow-x: clip;
+  font-feature-settings: "ss01", "cv11";
+}
+
+::selection {
+  background: rgba(120, 170, 230, 0.35);
+}
+
+:focus-visible {
+  outline: 2px solid #9cc4ff;
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Film grain: a static noise tile, painted once. */
+.grain {
+  pointer-events: none;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  background-size: 180px 180px;
+  mix-blend-mode: overlay;
+  opacity: 0.16;
+}
+.grain-strong {
+  opacity: 0.4;
+}
+
+/* Smoky glass, neutral black, hairline lit from the top. */
+.glass {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0) 40%),
+    rgba(17, 18, 20, 0.8);
+  -webkit-backdrop-filter: blur(40px) saturate(150%);
+  backdrop-filter: blur(40px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 30px 80px -20px rgba(0, 0, 0, 0.7),
+    0 0 0 0.5px rgba(0, 0, 0, 0.6);
+}
+
+/* The panel: no outline. Depth comes from light inside the glass, as in the app. */
+.panel {
+  background:
+    radial-gradient(95% 34% at 102% -3%, rgba(140, 204, 250, 0.36), transparent),
+    radial-gradient(85% 30% at 0% 20%, rgba(66, 133, 214, 0.3), transparent),
+    radial-gradient(110% 40% at 100% 62%, rgba(31, 71, 138, 0.5), transparent),
+    radial-gradient(95% 32% at 10% 103%, rgba(66, 133, 214, 0.22), transparent),
+    rgba(10, 13, 19, 0.74);
+  -webkit-backdrop-filter: blur(44px) saturate(160%);
+  backdrop-filter: blur(44px) saturate(160%);
+  box-shadow: -24px 0 70px -18px rgba(0, 0, 0, 0.55);
+}
+
+/* Frosted light glass, used on the blue scene. */
+.frost {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.07));
+  -webkit-backdrop-filter: blur(18px) saturate(120%);
+  backdrop-filter: blur(18px) saturate(120%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.hairline-x {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.12) 18%, rgba(255, 255, 255, 0.12) 82%, transparent);
+  height: 1px;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes hint-pulse {
+  0% { transform: scale(0.6); opacity: 0.7; }
+  100% { transform: scale(2.2); opacity: 0; }
+}
+@keyframes ring-pulse {
+  0% { transform: scale(1); opacity: 0.9; }
+  70%, 100% { transform: scale(1.35, 1.6); opacity: 0; }
+}
+@keyframes caret {
+  50% { opacity: 0; }
+}
+@keyframes shimmer {
+  0% { opacity: 0.45; }
+  50% { opacity: 1; }
+  100% { opacity: 0.45; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Statements: blurred to sharp, driven by scroll in CSS. Without support, text is simply sharp. */
+.reveal {
+  position: relative;
+}
+.reveal .soft {
+  position: absolute;
+  inset: 0;
+  filter: blur(9px);
+  opacity: 0;
+  pointer-events: none;
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .reveal .sharp {
+      animation: sharpen linear both;
+      animation-timeline: view();
+      animation-range: entry 10% cover 42%;
+    }
+    .reveal .soft {
+      animation: soften linear both;
+      animation-timeline: view();
+      animation-range: entry 10% cover 42%;
+    }
+  }
+}
+@keyframes sharpen {
+  from { opacity: 0; transform: translate3d(0, 10px, 0); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes soften {
+  from { opacity: 0.6; }
+  to { opacity: 0; }
+}
