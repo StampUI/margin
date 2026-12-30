@@ -112,6 +112,8 @@ private struct Haze: ViewModifier {
 extension View {
     func veil(_ key: String, in section: PanelSection? = nil) -> some View { modifier(Veil(key: key, section: section)) }
     func haze() -> some View { modifier(Haze()) }
+    /// A row with no menu of its own: right-click blurs it.
+    func veiledRow(_ key: String, in section: PanelSection? = nil) -> some View { veil(key, in: section).contextMenu { VeilButton(key: key) } }
 }
 
 /// The menu line that blurs one row, or stops.
