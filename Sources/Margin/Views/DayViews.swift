@@ -187,7 +187,10 @@ struct ActivityView: View {
                 }
             }
             VStack(alignment: .leading, spacing: 9) {
-                heatmap(grid, ceiling: apps ? 3_600 : nil)
+                HStack(alignment: .top, spacing: 7) {
+                    dayLetters
+                    VStack(spacing: 4) { heatmap(grid, ceiling: apps ? 3_600 : nil); hourMarks }
+                }
                 Text(caption(grid, apps: apps)).font(.system(size: 11)).monospacedDigit().foregroundStyle(Ink.tertiary)
                 if apps { topApps }
             }.padding(.horizontal, 8)
@@ -197,6 +200,26 @@ struct ActivityView: View {
     private func tab(_ title: String, _ value: String) -> some View {
         Button { mode = value } label: { Text(title).font(.system(size: 11, weight: .medium)).foregroundStyle(mode == value ? Ink.primary : Ink.tertiary).contentShape(Rectangle()) }
             .buttonStyle(.plain).accessibilityAddTraits(mode == value ? .isSelected : [])
+    }
+
+    /// One row is a day, one square is an hour. Without these marks a square reads as a whole day.
+    private var dayLetters: some View {
+        VStack(spacing: 0) {
+            ForEach(0..<7, id: \.self) { row in
+                let day = Calendar.current.date(byAdding: .day, value: row - 6, to: Date())!
+                Text(day.formatted(.dateTime.weekday(.narrow))).foregroundStyle(row == (hovered?.day ?? 6) ? Ink.primary : Ink.tertiary).frame(maxHeight: .infinity)
+            }
+        }
+        .font(.system(size: 9, weight: .medium)).frame(width: 9).padding(.bottom, 15).accessibilityHidden(true)
+    }
+
+    private var hourMarks: some View {
+        HStack(spacing: 0) {
+            ForEach([0, 6, 12, 18], id: \.self) { hour in
+                Text(String(format: "%02d", hour)).frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .font(.system(size: 9, weight: .medium)).monospacedDigit().foregroundStyle(Ink.tertiary).frame(height: 11).accessibilityHidden(true)
     }
 
     private func heatmap(_ grid: WeekGrid, ceiling: Double?) -> some View {
@@ -232,7 +255,7 @@ struct ActivityView: View {
                         let arrival = min(1, max(0, reveal * 1.9 - Double(day + hour) / 29 * 0.9))
                         let path = Path(roundedRect: CGRect(x: CGFloat(hour) * (side + gap), y: CGFloat(day) * (side + gap), width: side, height: side), cornerRadius: 3)
                         context.fill(path, with: .color(.white.opacity(0.05)))
-                        if level > 0 { context.fill(path, with: .color(Ink.pink.opacity([0, 0.22, 0.45, 0.72, 1][level] * arrival))) }
+                        if level > 0 { context.fill(path, with: .color(Ink.pink.opacity([0, 0.32, 0.52, 0.76, 1][level] * arrival))) }
                         if hovered == Spot(day: day, hour: hour) { context.fill(path, with: .color(.white.opacity(0.35))) }
                     }
                 }

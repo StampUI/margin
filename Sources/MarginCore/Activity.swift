@@ -10,11 +10,11 @@ public struct WeekGrid: Equatable, Sendable {
     public var isEmpty: Bool { peak == 0 }
     public func total(day: Int) -> Double { cells[day].reduce(0, +) }
 
-    /// 0 for empty, otherwise 1...4.
+    /// 0 for empty, otherwise 1...4. The square root keeps an ordinary hour visible next to one very busy hour.
     public func level(day: Int, hour: Int, ceiling: Double? = nil) -> Int {
         let value = cells[day][hour], top = ceiling ?? peak
         guard value > 0, top > 0 else { return 0 }
-        return min(4, max(1, Int((value / top * 4).rounded(.up))))
+        return min(4, max(1, Int((min(1, value / top).squareRoot() * 4).rounded(.up))))
     }
 
     public mutating func add(_ amount: Double, at date: Date, now: Date, calendar: Calendar = .current) {
