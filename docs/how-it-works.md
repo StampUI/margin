@@ -24,7 +24,9 @@ Margin asks each vendor's own CLI and parses the output. It never opens a token 
 - **Codex.** For each `~/.codex*` folder with an `auth.json` (the file is only checked for existence), Margin starts `codex app-server` with `CODEX_HOME` set and sends `account/read` and `account/rateLimits/read`.
 - **Antigravity.** `agy -p "/usage"`.
 
-Readings refresh every 15 minutes and after a job. If a read fails, the last good reading is kept. A window whose reset time has passed counts as full. Each account shows its tightest window as 28 ticks. "Auto" in the composer picks the account with the most quota left (Antigravity is not used for jobs).
+Readings refresh every 15 minutes and after a job. If a read fails, the last good reading is kept. A window whose reset time has passed counts as full. **Running out.** Margin keeps the 5-hour readings of the last hours in memory. With at least three of them, 25 minutes apart or more and a rise of 8 points, it projects when the quota ends. The time shows only if it is under 3 hours away and before the reset.
+
+Each account shows its tightest window as 28 ticks. "Auto" in the composer picks the account with the most quota left (Antigravity is not used for jobs).
 
 ## Resurfacing
 
@@ -32,13 +34,31 @@ Source: [Tasks.swift](../Sources/MarginCore/Tasks.swift)
 
 Open tasks are ordered:
 
-1. Overdue or due today, soonest first.
-2. One forgotten task: among the rest, the one whose last touch is oldest, if that is 7 days or more ago. It shows an age label such as `12d`.
+1. Overdue, due today, back from waiting, or pressing, soonest first. A task is pressing when its open steps are as many as the working days left, today and the due day included.
+2. One forgotten task: not touched for 7 days or more. It shows an age label such as `12d`. Its turn starts when you open the panel and lasts 3 days, then the forgotten task shown longest ago follows.
 3. Everything else, in your own order.
+
+A task that waits for someone is left out until its day.
 
 Any action on a task counts as a touch.
 
 Quick add parsing is in [QuickAdd.swift](../Sources/MarginCore/QuickAdd.swift).
+
+## Agents waiting for you
+
+Sources: [SessionStore.swift](../Sources/Margin/SessionStore.swift), [Sessions.swift](../Sources/MarginCore/Sessions.swift)
+
+Every 30 seconds, and when the panel opens, Margin runs `claude agents --json` for each signed-in Claude Code folder and keeps the sessions whose status is `waiting`. It works for sessions started in a terminal, an editor or another agent app. A click brings forward the app the session runs in, found by walking up its parent processes. Codex has no such listing, so its sessions are not shown. Turn it off in settings.
+
+## Apple Reminders
+
+Sources: [RemindersBridge.swift](../Sources/Margin/RemindersBridge.swift), [ReminderSync.swift](../Sources/MarginCore/ReminderSync.swift)
+
+Off by default. When on, Margin keeps your tasks and one Reminders list named Margin the same. iCloud carries that list to your iPhone.
+
+- Title, day and done travel both ways. If both sides changed the same field, the phone wins.
+- Steps stay in Margin, because macOS gives apps no access to subtasks. The quick add line works on the phone too.
+- A task deleted in Margin is deleted from the list. A reminder deleted on the phone stays in Margin.
 
 ## Agent runs
 
@@ -65,4 +85,4 @@ Source: [ActivityStore.swift](../Sources/Margin/ActivityStore.swift), [Activity.
 
 Source: [Support.swift](../Sources/Margin/Support.swift)
 
-JSON files in `~/Library/Application Support/Margin`: `tasks.json`, `activity.json`, `agent-scan.json`, `accounts.json`, `account-names.json`. A file Margin cannot read is moved aside (`.unreadable-<time>`) instead of overwritten. With `MARGIN_DEMO=1` nothing is read or written there.
+JSON files in `~/Library/Application Support/Margin`: `tasks.json`, `activity.json`, `agent-scan.json`, `accounts.json`, `account-names.json`, `reminders.json`. A file Margin cannot read is moved aside (`.unreadable-<time>`) instead of overwritten. With `MARGIN_DEMO=1` nothing is read or written there.

@@ -35,6 +35,6 @@
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Margin shows today's events in the side panel. Nothing leaves your Mac.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>
-	<string>Margin shows reminders due today in the side panel. Nothing leaves your Mac.</string>
+	<string>Margin shows reminders due today, and can keep your tasks in a Reminders list so you see them on your iPhone.</string>
 </dict>
 </plist>

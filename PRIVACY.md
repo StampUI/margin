@@ -13,12 +13,14 @@ JSON files in `~/Library/Application Support/Margin` (folder mode 700):
 | `agent-scan.json` | A cache of agent step counts per hour |
 | `accounts.json` | The last quota reading per AI account (email, plan, quota left, reset time) |
 | `account-names.json` | Names you gave your accounts |
+| `reminders.json` | Which task belongs to which reminder. Only if you turn on the Reminders sync |
 
 Settings are in the app's normal macOS preferences.
 
 ## What Margin reads
 
-- **Apple Calendar and Reminders**, only if you allow it. Used to fill Today.
+- **Apple Calendar and Reminders**, only if you allow it. Used to fill Today. If you turn on the Reminders sync, your task titles and days are written to a list named Margin, which iCloud may sync to your other devices.
+- **Running Claude Code sessions**, by asking `claude agents --json`: the folder and whether it waits for you. Nothing is stored.
 - **Other tools' folders**: `~/.claude*/.claude.json` (account email, plan, recent folders and the quota the CLI writes), `~/.claude*/projects` and `~/.codex*/sessions` (counted per hour for the Agents view).
 - **The front app**, every 15 seconds while you are active, for the Apps view.
 - **macOS's power log** (`pmset -g log`), only for the times the display turned on and off, to show the week before you installed Margin.

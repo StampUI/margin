@@ -9,6 +9,8 @@ final class AppModel: ObservableObject {
     let activity: ActivityStore
     let agent: AgentRunner
     let focus: FocusTimer
+    let sessions: SessionStore
+    let reminders: RemindersBridge
     @Published var isOpen = false
     @Published var pinned = false
     /// Bumped to move the keyboard into "Add a task".
@@ -21,10 +23,13 @@ final class AppModel: ObservableObject {
         tasks = TaskStore(); usage = UsageStore(); calendar = CalendarStore(); activity = ActivityStore()
         focus = FocusTimer(tasks: tasks)
         agent = AgentRunner(usage: usage)
+        sessions = SessionStore()
+        reminders = RemindersBridge(store: calendar.store, tasks: tasks)
     }
 
     func refresh() {
         calendar.reload(); usage.refresh(); activity.refresh(); agent.loadFolders()
+        sessions.refresh(); reminders.sync(); tasks.beginTurn()
         needsTrust = !isDemo && Preferences.shared.openOnClick && !ClockTrigger.isTrusted
     }
 }
@@ -39,6 +44,7 @@ struct PanelView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     SummaryView(model: model, tasks: model.tasks, calendar: model.calendar, focus: model.focus).arrive(0)
                     if model.needsTrust { TrustCard().arrive(1) }
+                    WaitingView(store: model.sessions)
                     ForEach(Array(preferences.visible.enumerated()), id: \.element) { index, section in
                         Group { switch section {
                         case .tasks: TasksView(model: model, store: model.tasks, focus: model.focus)
@@ -109,7 +115,7 @@ struct SummaryView: View {
     private var sentence: Text {
         let hour = Calendar.current.component(.hour, from: Date())
         let greeting = (5..<12).contains(hour) ? "Good morning" : (12..<18).contains(hour) ? "Good afternoon" : "Good evening"
-        let open = tasks.tasks.filter { $0.doneAt == nil }.count
+        let open = tasks.arranged.count
         let meetings = calendar.meetingsLeft
         var text = dim(greeting) + (preferences.name.isEmpty ? dim(". ") : dim(", ") + Text(preferences.name).foregroundStyle(Ink.primary) + dim(". "))
         let work = fact("checkmark.square", counted(open, "task"))

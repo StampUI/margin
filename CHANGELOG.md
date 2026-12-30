@@ -14,4 +14,8 @@ First version. Not released yet.
 - AI accounts: Claude Code (several folders), Codex and Antigravity, with quota left and reset time.
 - Activity heatmap: Apps and Agents views.
 - Composer to run small jobs through Claude Code or Codex, with Read, Edit and Full access.
+- Agents waiting for you: Claude Code sessions in any app that stopped to ask.
+- Tasks that wait for someone, big tasks that rise early, and turns for forgotten tasks.
+- An estimate of when the 5-hour quota runs out.
+- Optional sync with an Apple Reminders list, for iPhone.
 - Sections can be hidden and reordered.

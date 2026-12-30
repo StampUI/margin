@@ -38,6 +38,10 @@ final class Preferences: ObservableObject {
     @Published var menuBarIcon: Bool { didSet { store.set(menuBarIcon, forKey: "menuBarIcon") } }
     @Published var trackApps: Bool { didSet { store.set(trackApps, forKey: "trackApps") } }
     @Published var agentEnabled: Bool { didSet { store.set(agentEnabled, forKey: "agentEnabled") } }
+    /// Look for Claude Code sessions that wait for the user.
+    @Published var watchAgents: Bool { didSet { store.set(watchAgents, forKey: "watchAgents") } }
+    @Published var syncReminders: Bool { didSet { store.set(syncReminders, forKey: "syncReminders") } }
+    var remindersList: String { get { store.string(forKey: "remindersList") ?? "" } set { store.set(newValue, forKey: "remindersList") } }
     @Published var tint: Double { didSet { store.set(tint, forKey: "tint") } }
     @Published var glow: Double { didSet { store.set(glow, forKey: "glow") } }
     @Published var focusMinutes: Int { didSet { store.set(focusMinutes, forKey: "focusMinutes") } }
@@ -48,12 +52,14 @@ final class Preferences: ObservableObject {
 
     private init() {
         store.register(defaults: ["openOnClick": true, "openOnHover": false, "menuBarIcon": true, "trackApps": true,
-                                  "agentEnabled": true, "tint": 0.5, "glow": 0.8, "focusMinutes": 25])
+                                  "agentEnabled": true, "watchAgents": true, "tint": 0.5, "glow": 0.8, "focusMinutes": 25])
         openOnClick = store.bool(forKey: "openOnClick")
         openOnHover = store.bool(forKey: "openOnHover")
         menuBarIcon = store.bool(forKey: "menuBarIcon")
         trackApps = store.bool(forKey: "trackApps")
         agentEnabled = store.bool(forKey: "agentEnabled")
+        watchAgents = store.bool(forKey: "watchAgents")
+        syncReminders = store.bool(forKey: "syncReminders")
         tint = store.double(forKey: "tint")
         glow = store.double(forKey: "glow")
         focusMinutes = store.integer(forKey: "focusMinutes")

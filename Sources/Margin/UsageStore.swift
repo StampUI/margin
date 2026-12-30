@@ -6,6 +6,7 @@ final class UsageStore: ObservableObject {
     @Published private(set) var accounts: [AccountUsage]
     @Published private(set) var isRefreshing = false
     @Published private(set) var names: [String: String]
+    private var samples: [String: [Forecast.Sample]] = [:]
     private var lastRefresh = Date.distantPast
     private var timer: Timer?
 
@@ -32,6 +33,19 @@ final class UsageStore: ObservableObject {
             .max { ($0.left() ?? 0) < ($1.left() ?? 0) }
     }
 
+    /// When the five-hour quota runs out at the current pace, if that is before it resets.
+    func runsOut(_ account: AccountUsage) -> Date? {
+        guard !isDemo else { return account.id == "2" ? Demo.at(100) : nil }
+        return Forecast.runsOut(samples[account.id] ?? [])
+    }
+
+    private func remember(_ accounts: [AccountUsage]) {
+        for account in accounts {
+            guard let at = account.readAt, let window = account.windows.first(where: { $0.label == "5h" }), at > (samples[account.id]?.last?.at ?? .distantPast) else { continue }
+            samples[account.id] = ((samples[account.id] ?? []) + [.init(at: at, used: window.used, resetsAt: window.resetsAt)]).suffix(24)
+        }
+    }
+
     func refresh(ifOlderThan age: TimeInterval = 180) {
         guard !isDemo, !isRefreshing, Date().timeIntervalSince(lastRefresh) > age else { return }
         isRefreshing = true
@@ -39,6 +53,7 @@ final class UsageStore: ObservableObject {
         Task {
             let fresh = await Task.detached(priority: .utility) { await UsageReader.readAll(previous: previous) }.value
             accounts = fresh
+            remember(fresh)
             Disk.save(fresh, "accounts.json")
             lastRefresh = Date()
             isRefreshing = false
@@ -69,7 +84,7 @@ enum UsageReader {
     // MARK: Claude
 
     /// Every folder that works as a CLAUDE_CONFIG_DIR: `~/.claude` and any sibling holding a signed-in config.
-    private static func claudeHomes() -> [(home: String?, config: URL)] {
+    static func claudeHomes() -> [(home: String?, config: URL)] {
         let root = FileManager.default.homeDirectoryForCurrentUser
         let siblings = ((try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? [])
             .filter { $0.hasPrefix(".claude") }.sorted()

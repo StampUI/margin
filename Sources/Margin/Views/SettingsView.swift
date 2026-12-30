@@ -40,6 +40,13 @@ struct SettingsView: View {
                     }.buttonStyle(.borderless)
                 }
                 Toggle("Agent", isOn: $preferences.agentEnabled).toggleStyle(.checkbox)
+                Toggle("Agents waiting for you", isOn: $preferences.watchAgents).toggleStyle(.checkbox)
+            }
+            Section("iPhone") {
+                Toggle(isOn: $preferences.syncReminders) {
+                    Text("Sync tasks with Apple Reminders")
+                    Text("Uses a list named Margin. Steps stay on this Mac.")
+                }
             }
             Section("Focus") {
                 Picker("Length", selection: $preferences.focusMinutes) { ForEach([15, 25, 45, 60, 90], id: \.self) { Text("\($0) min").tag($0) } }

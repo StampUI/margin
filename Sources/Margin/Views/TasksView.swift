@@ -9,11 +9,13 @@ struct TasksView: View {
     @State private var expanded: UUID? = isDemo ? Demo.tasks[0].id : nil
     @State private var renaming: UUID?
     @State private var showAll = false
+    @State private var showWaiting = false
     @FocusState private var adding: Bool
     private let limit = 5
 
     var body: some View {
         let tasks = store.arranged
+        let waiting = store.waiting
         let shown = showAll ? tasks : Array(tasks.prefix(limit))
         VStack(alignment: .leading, spacing: 1) {
             SectionHeader(section: .tasks, count: tasks.count) {
@@ -25,22 +27,29 @@ struct TasksView: View {
                 }
             }
             addField
-            ForEach(shown) { task in
-                TaskRow(task: task, store: store, focus: focus, expanded: expanded == task.id, renaming: renaming == task.id,
-                        toggle: { withAnimation(.snappy(duration: 0.25)) { expanded = expanded == task.id ? nil : task.id } },
-                        rename: { renaming = $0 ? task.id : nil })
-                .transition(.opacity.combined(with: .move(edge: .top)))
-            }
-            if tasks.count > limit {
-                Button { withAnimation(.snappy(duration: 0.25)) { showAll.toggle() } } label: {
-                    Text(showAll ? "Show less" : "\(tasks.count - limit) more").font(.system(size: 11.5)).foregroundStyle(Ink.tertiary)
-                        .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 34).frame(height: 24).contentShape(Rectangle())
-                }.buttonStyle(.plain)
-            }
+            ForEach(shown, content: row)
+            HStack(spacing: 14) {
+                if tasks.count > limit { more(showAll ? "Show less" : "\(tasks.count - limit) more") { showAll.toggle() } }
+                if !waiting.isEmpty { more(showWaiting ? "Hide waiting" : "\(waiting.count) waiting") { showWaiting.toggle() } }
+            }.padding(.leading, 34)
+            if showWaiting { ForEach(waiting, content: row) }
         }
         .animation(.snappy(duration: 0.28), value: tasks.map(\.id))
         .animation(.easeOut(duration: 0.15), value: store.undoLabel)
         .onChange(of: model.addRequest) { adding = true }
+    }
+
+    private func row(_ task: TaskItem) -> some View {
+        TaskRow(task: task, store: store, focus: focus, expanded: expanded == task.id, renaming: renaming == task.id,
+                toggle: { withAnimation(.snappy(duration: 0.25)) { expanded = expanded == task.id ? nil : task.id } },
+                rename: { renaming = $0 ? task.id : nil })
+        .transition(.opacity.combined(with: .move(edge: .top)))
+    }
+
+    private func more(_ title: String, _ action: @escaping () -> Void) -> some View {
+        Button { withAnimation(.snappy(duration: 0.25), action) } label: {
+            Text(title).font(.system(size: 11.5)).monospacedDigit().foregroundStyle(Ink.tertiary).frame(height: 24).contentShape(Rectangle())
+        }.buttonStyle(.plain)
     }
 
     private var addField: some View {
@@ -51,9 +60,10 @@ struct TasksView: View {
                     .textFieldStyle(.plain).font(.system(size: 13)).focused($adding).onSubmit(add).accessibilityLabel("Add a task")
             }
             .frame(height: 30)
-            if let parsed = QuickAdd.parse(draft), !parsed.steps.isEmpty || parsed.due != nil {
+            if let parsed = QuickAdd.parse(draft), !parsed.steps.isEmpty || parsed.due != nil || parsed.waitUntil != nil {
                 HStack(spacing: 5) {
                     if !parsed.steps.isEmpty { ChipLabel(symbol: "list.bullet", text: "\(parsed.steps.count) step\(parsed.steps.count == 1 ? "" : "s")") }
+                    if let who = parsed.waitingOn, let until = parsed.waitUntil { ChipLabel(symbol: "hourglass", text: "\(who) · \(Format.due(until))") }
                     if let due = parsed.due { ChipLabel(symbol: "calendar", text: Format.due(due)) }
                 }.padding(.leading, 28).padding(.bottom, 6)
             }
@@ -114,7 +124,14 @@ private struct TaskRow: View {
     }
 
     @ViewBuilder private var meta: some View {
-        if let due = task.due {
+        if let until = task.waitUntil {
+            let back = task.isBack()
+            Text([task.waitingOn, back ? "ask again" : Format.due(until)].compactMap { $0 }.joined(separator: " · "))
+                .foregroundStyle(back ? Ink.orange : Ink.tertiary).font(.system(size: 11)).monospacedDigit().lineLimit(1)
+        } else if let due = task.due, task.isPressing() {
+            Text("\(task.openSteps) left · \(Format.due(due))").foregroundStyle(Ink.orange).font(.system(size: 11)).monospacedDigit()
+                .help("One step for every working day that is left.")
+        } else if let due = task.due {
             let late = due < Calendar.current.startOfDay(for: Date()).addingTimeInterval(86_400)
             Text(Format.due(due)).foregroundStyle(late ? Ink.orange : Ink.tertiary).font(.system(size: 11)).monospacedDigit()
         } else if task.isStale(now: Date()) {
@@ -151,6 +168,12 @@ private struct TaskRow: View {
         if focus.taskID == task.id { Button("Stop focus") { focus.stop() } }
         else { Button("Focus for \(Preferences.shared.focusMinutes) min") { focus.start(task, minutes: Preferences.shared.focusMinutes) } }
         if task.isStale(now: Date()) { Button("Still on it") { store.touch(task.id) } }
+        if task.waitUntil != nil { Button(task.waitingOn.map { "\($0) answered" } ?? "Stop waiting") { store.wait(task.id, days: nil) } }
+        Menu(task.isBack() ? "Wait longer" : "Wait for someone") {
+            Button("1 day") { store.wait(task.id, days: 1) }
+            Button("3 days") { store.wait(task.id, days: 3) }
+            Button("A week") { store.wait(task.id, days: 5) }
+        }
         Button("Move to top") { store.moveToTop(task.id) }
         Button("Rename") { rename(true) }
         Menu("Due") {

@@ -34,6 +34,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         preferences.$shortcut.sink { [weak self] in self?.hotKey.set($0) }.store(in: &bag)
         preferences.$menuBarIcon.sink { [weak self] in self?.setStatusItem($0) }.store(in: &bag)
 
+        model.sessions.$waiting.map(\.count).removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] in self?.mark($0) }.store(in: &bag)
+
         let first = !UserDefaults.standard.bool(forKey: "launched")
         UserDefaults.standard.set(true, forKey: "launched")
         if first || isDemo { DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { self.panel.open() } }
@@ -53,11 +55,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard visible else { statusItem.map(NSStatusBar.system.removeStatusItem); statusItem = nil; return }
         guard statusItem == nil else { return }
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.image = NSImage(systemSymbolName: "sidebar.right", accessibilityDescription: "Margin")
         item.button?.target = self
         item.button?.action = #selector(statusClicked)
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         statusItem = item
+        mark(model.sessions.waiting.count)
+    }
+
+    /// The menu bar icon turns orange while an agent waits.
+    private func mark(_ count: Int) {
+        let label = count == 0 ? "Margin" : "Margin, \(count) waiting for you"
+        let image = NSImage(systemSymbolName: "sidebar.right", accessibilityDescription: label)
+        statusItem?.button?.image = count == 0 ? image : image?.withSymbolConfiguration(.init(paletteColors: [.systemOrange]))
+        statusItem?.button?.toolTip = label
     }
 
     @objc private func statusClicked() {

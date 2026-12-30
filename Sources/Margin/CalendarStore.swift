@@ -20,7 +20,7 @@ final class CalendarStore: ObservableObject {
     /// True when `events` belong to tomorrow because today is over.
     @Published private(set) var showsTomorrow = false
     @Published private(set) var needsAccess = false
-    private let store = EKEventStore()
+    let store = EKEventStore()
 
     init() {
         if isDemo { events = Demo.events; return }
@@ -56,9 +56,10 @@ final class CalendarStore: ObservableObject {
             events = left.isEmpty ? fetch(tomorrow, dayAfter) : left
         }
         guard EKEventStore.authorizationStatus(for: .reminder) == .fullAccess else { return }
+        let ours = Preferences.shared.syncReminders ? [Preferences.shared.remindersList] : []
         store.fetchReminders(matching: store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: tomorrow, calendars: nil)) { found in
             let items = (found ?? []).compactMap { reminder -> AgendaItem? in
-                guard let due = reminder.dueDateComponents.flatMap({ calendar.date(from: $0) }) else { return nil }
+                guard !ours.contains(reminder.calendar?.calendarIdentifier ?? ""), let due = reminder.dueDateComponents.flatMap({ calendar.date(from: $0) }) else { return nil }
                 return AgendaItem(id: reminder.calendarItemIdentifier, title: reminder.title ?? "", start: due, end: due,
                                   allDay: reminder.dueDateComponents?.hour == nil, color: reminder.calendar.color, isReminder: true)
             }.sorted { $0.start > $1.start }

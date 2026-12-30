@@ -4,10 +4,15 @@ import Foundation
 ///
 ///     Studio website: logo, brand kit, landing page friday
 ///     └ title          └ steps                      └ due
+///
+///     waiting Ada: logo feedback friday
+///             └ who └ title         └ comes back
 public struct QuickAdd: Equatable {
     public var title: String
     public var steps: [String]
     public var due: Date?
+    public var waitingOn: String?
+    public var waitUntil: Date?
 
     public static func parse(_ input: String, now: Date = Date(), calendar: Calendar = .current) -> QuickAdd? {
         var text = input.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -17,6 +22,10 @@ public struct QuickAdd: Equatable {
         if let hit = trailingDate(in: text, now: now, calendar: calendar) {
             due = hit.date
             text = hit.rest
+        }
+
+        if let wait = waiting(in: text) {
+            return QuickAdd(title: wait.title, steps: [], due: nil, waitingOn: wait.who, waitUntil: due ?? TaskOrder.addWorkingDays(3, to: now, calendar: calendar))
         }
 
         var title = text
@@ -31,6 +40,17 @@ public struct QuickAdd: Equatable {
             }
         }
         return QuickAdd(title: title, steps: steps, due: due)
+    }
+
+    /// "waiting Ada: logo", "waiting for Ada: logo", "bekliyorum Ada: logo". Only with a colon, so "Waiting room" stays a title.
+    private static func waiting(in text: String) -> (who: String, title: String)? {
+        guard let colon = text.range(of: ": ") else { return nil }
+        var words = text[..<colon.lowerBound].split(separator: " ").map(String.init)
+        let title = text[colon.upperBound...].trimmingCharacters(in: .whitespaces)
+        guard let first = words.first?.lowercased(), ["waiting", "wait", "bekliyorum", "bekle"].contains(first), !title.isEmpty else { return nil }
+        words.removeFirst()
+        if let next = words.first?.lowercased(), ["for", "on"].contains(next) { words.removeFirst() }
+        return (1...3).contains(words.count) ? (words.joined(separator: " "), title) : nil
     }
 
     // MARK: Dates (English and Turkish)

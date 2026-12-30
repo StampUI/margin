@@ -24,11 +24,14 @@ Clicking the menu bar clock normally opens Notification Center. Margin opens a g
 
 - **Summary.** One sentence: meetings and tasks for today.
 - **Tasks.** A big task stays one line. Its steps open with the chevron. The ring fills as steps get done.
-- **Resurfacing.** Overdue and due-today tasks first, then the one task left untouched the longest (7+ days) with an age label like `12d`.
+- **Resurfacing.** Overdue and due-today tasks first. A big task rises early, when it has a step for every working day that is left. Then one task you have not touched for 7+ days, with an age label like `12d`. Forgotten tasks take turns, three days each.
+- **Waiting.** Type `waiting Ada: logo feedback friday` and the task leaves the list until Friday, then asks you to follow up.
+- **Agents waiting for you.** When a Claude Code session in any app stops to ask something, its folder shows on top of the panel and the menu bar icon turns orange. Click it to go there.
 - **Focus timer** on right-click, 25 minutes by default. Undo with Cmd+Z.
 - **Today.** Apple Calendar events and due Apple Reminders. A Join button for Zoom, Meet, Teams and Webex links. After the day ends, tomorrow.
 - **Light.** The glass is lit from inside and follows the time of day.
-- **AI accounts.** Every signed-in Claude Code account, Codex and Antigravity, with quota left and reset time.
+- **AI accounts.** Every signed-in Claude Code account, Codex and Antigravity, with quota left and reset time. If the 5-hour quota will run out early at your current pace, it says when.
+- **On your iPhone.** Optional. Keeps your tasks in an Apple Reminders list named Margin, so you can add one with Siri. No server.
 - **Activity.** 7 days by 24 hours. Apps (time in front, local only) or Agents (Claude Code and Codex steps per hour). The week before you installed it comes from macOS's own display log, so it is never empty.
 - **Composer.** Pick a folder, an account and an access level, type a small job. You see live status, then the answer.
 
@@ -61,6 +64,7 @@ Type one line in the task field. Margin makes a task, its steps and a due date.
 | `... friday`, `... fri` | Due the next Friday |
 | `... in 3 days`, `... in 2 weeks` | Due that far ahead |
 | `... next week` | Due in 7 days |
+| `waiting Ada: ...`, `bekliyorum Ada: ...` | Hidden until the date, or for 3 working days without one |
 | `... yarın`, `... cuma`, `... 3 gün sonra`, `... haftaya` | The same, in Turkish |
 
 The date goes at the end of the line.
@@ -81,7 +85,7 @@ Quota shows as 28 thin ticks, with the reset time. Margin asks each vendor's own
 | --- | --- | --- |
 | Accessibility | To take over the clock click | Yes. Hover and the shortcut need none |
 | Calendars | Events in Today | Yes |
-| Reminders | Due reminders in Today | Yes |
+| Reminders | Due reminders in Today, and tasks on your iPhone | Yes |
 | Notifications | Alerts, such as a finished job | Yes |
 
 ## Shortcuts

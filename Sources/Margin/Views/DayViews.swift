@@ -68,6 +68,42 @@ private struct ReminderRow: View {
     }
 }
 
+/// Agents that stopped to ask something, in any app. Takes no space when nobody waits.
+struct WaitingView: View {
+    @ObservedObject var store: SessionStore
+    var body: some View {
+        if !store.waiting.isEmpty {
+            TimelineView(.everyMinute) { _ in
+                VStack(spacing: 0) { ForEach(store.waiting) { row($0) } }
+            }
+            .glass(12).transition(.opacity)
+        }
+    }
+
+    private func row(_ item: SessionStore.Item) -> some View {
+        let minutes = Date().timeIntervalSince(item.since)
+        return HStack(spacing: 7) {
+            AppIcon(id: item.app)
+            Text(item.session.name).font(.system(size: 13, weight: .medium)).lineLimit(1).truncationMode(.middle).layoutPriority(1)
+            Text(item.session.reason).font(.system(size: 12.5)).foregroundStyle(Ink.tertiary).lineLimit(1)
+            Spacer(minLength: 6)
+            Text(minutes < 60 ? "now" : Format.duration(minutes)).font(.system(size: 11)).monospacedDigit().foregroundStyle(Ink.orange)
+        }
+        .padding(.leading, 7).padding(.trailing, 10).frame(height: 38).hoverRow()
+        .onTapGesture { store.open(item) }
+        .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
+    }
+}
+
+private struct AppIcon: View {
+    var id: String?
+    @ObservedObject private var icons = AppIcons.shared
+    var body: some View {
+        if let id, let icon = icons[id]?.icon { Image(decorative: icon, scale: 2).resizable().interpolation(.high).frame(width: 20, height: 20) }
+        else { ProviderIcon(provider: .claude) }
+    }
+}
+
 struct AccountsView: View {
     @ObservedObject var store: UsageStore
     @ObservedObject var agent: AgentRunner
@@ -109,7 +145,7 @@ struct AccountsView: View {
                 ProviderIcon(provider: account.provider)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(store.name(account)).font(.system(size: 12.5, weight: .medium)).lineLimit(1).truncationMode(.middle)
-                    Text(detail(account)).font(.system(size: 10.5)).monospacedDigit().foregroundStyle(Ink.tertiary).lineLimit(1)
+                    Text(detail(account)).font(.system(size: 10.5)).monospacedDigit().foregroundStyle(store.runsOut(account) == nil ? Ink.tertiary : Ink.orange).lineLimit(1)
                 }
                 Spacer(minLength: 8)
                 TickBar(value: left ?? 0, color: Ink.of(account.provider)).frame(width: 112, height: 15)
@@ -148,9 +184,15 @@ struct AccountsView: View {
         guard let window = account.tightest() else { return account.signedOut == true ? "Sign in again" : "No reading yet" }
         let left = window.left()
         let wait = window.resetsAt.flatMap { $0 > Date() ? Format.duration($0.timeIntervalSinceNow) : nil }
+        if let end = store.runsOut(account) { return "Runs out around \(clock(end))" }
         if left > 0.995 { return "Full" }
         if left < 0.005 { return "Back in \(wait ?? "a while")" }
         return "\(window.label)\(wait.map { " resets in \($0)" } ?? " limit")"
+    }
+
+    /// Rounded to ten minutes: it is an estimate.
+    private func clock(_ date: Date) -> String {
+        Date(timeIntervalSinceReferenceDate: (date.timeIntervalSinceReferenceDate / 600).rounded() * 600).formatted(date: .omitted, time: .shortened)
     }
 
     private func rename(_ account: AccountUsage) {

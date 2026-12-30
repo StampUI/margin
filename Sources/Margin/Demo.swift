@@ -14,15 +14,22 @@ enum Demo {
         TaskItem(title: "Logo for Halo", createdAt: ago(12)),
         TaskItem(title: "Conference talk", steps: [Step(title: "Outline", done: true), Step(title: "Slides", done: true), Step(title: "Rehearse")], due: ago(-5), createdAt: ago(2)),
         TaskItem(title: "Renew domains", due: ago(-1), createdAt: ago(1)),
-        TaskItem(title: "Portfolio refresh", steps: [Step(title: "Pick projects"), Step(title: "Write cases")], createdAt: ago(1)),
+        TaskItem(title: "Portfolio refresh", steps: [Step(title: "Pick projects"), Step(title: "Write cases"), Step(title: "Photos")], due: TaskOrder.addWorkingDays(2, to: now), createdAt: ago(1)),
         TaskItem(title: "Try the new camera", createdAt: ago(1)),
+        {
+            var task = TaskItem(title: "Brand guide feedback", createdAt: ago(1))
+            task.waitingOn = "Ada"; task.waitUntil = TaskOrder.addWorkingDays(2, to: now)
+            return task
+        }(),
     ]
+
+    static let waiting = [SessionStore.Item(session: AgentSession(pid: 1, folder: "/halo-shop", waitingFor: "permission prompt"), since: ago(4.0 / 1_440), app: "com.apple.Terminal")]
 
     static let accounts: [AccountUsage] = [
         AccountUsage(id: "1", provider: .claude, name: "alex@northwind.co", plan: "Max 20x", windows: [
             UsageWindow(label: "5h", used: 0.12, resetsAt: at(204)), UsageWindow(label: "Week", used: 0.08, resetsAt: at(7_400))], readAt: now),
         AccountUsage(id: "2", provider: .claude, name: "studio@halo.dev", plan: "Team", windows: [
-            UsageWindow(label: "5h", used: 0.2, resetsAt: at(96)), UsageWindow(label: "Week", used: 0.61, resetsAt: at(4_300))], readAt: now),
+            UsageWindow(label: "5h", used: 0.61, resetsAt: at(204)), UsageWindow(label: "Week", used: 0.3, resetsAt: at(4_300))], readAt: now),
         AccountUsage(id: "3", provider: .codex, name: "alex@northwind.co", plan: "Plus", windows: [
             UsageWindow(label: "5h", used: 0.07, resetsAt: at(70)), UsageWindow(label: "Week", used: 0.24, resetsAt: at(9_000))], readAt: now),
         AccountUsage(id: "4", provider: .antigravity, name: "Gemini", plan: "Antigravity", windows: [

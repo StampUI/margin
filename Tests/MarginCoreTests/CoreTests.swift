@@ -35,6 +35,125 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(TaskOrder.arrange(tasks, now: now, calendar: calendar).map(\.title), ["late", "today", "oldest", "fresh", "old"])
     }
 
+    func testBigTaskRisesBeforeItsDueDate() {
+        // Thursday. Due next Wednesday leaves Thu, Fri, Mon, Tue, Wed: five working days.
+        XCTAssertEqual(TaskOrder.workingDays(from: now, to: day(6), calendar: calendar), 5)
+        func site(_ steps: Int) -> TaskItem { TaskItem(title: "site", steps: (0..<steps).map { Step(title: "\($0)") }, due: day(6), createdAt: day(-1)) }
+        XCTAssertFalse(site(4).isPressing(now: now, calendar: calendar))
+        XCTAssertTrue(site(5).isPressing(now: now, calendar: calendar))
+        XCTAssertFalse(TaskItem(title: "no steps", due: day(1), createdAt: day(-1)).isPressing(now: now, calendar: calendar))
+        let other = TaskItem(title: "other", createdAt: day(-1))
+        XCTAssertEqual(TaskOrder.arrange([other, site(5)], now: now, calendar: calendar).map(\.title), ["site", "other"])
+        XCTAssertEqual(TaskOrder.arrange([other, site(4)], now: now, calendar: calendar).map(\.title), ["other", "site"])
+    }
+
+    func testForgottenTasksTakeTurns() {
+        var tasks = [TaskItem(title: "a", createdAt: day(-30)), TaskItem(title: "b", createdAt: day(-20)), TaskItem(title: "c", createdAt: day(-10))]
+        var seen: [String] = []
+        for offset in 0..<12 {
+            let today = day(offset)
+            guard let turn = TaskOrder.forgotten(tasks, now: today, calendar: calendar) else { return XCTFail() }
+            if !turn.hasTurn(now: today) { tasks[tasks.firstIndex { $0.id == turn.id }!].turnAt = today }
+            seen.append(turn.title)
+        }
+        XCTAssertEqual(seen.joined(), "aaabbbcccaaa")
+    }
+
+    func testWaiting() {
+        let parsed = add("waiting Ada: logo feedback friday")
+        XCTAssertEqual(parsed, QuickAdd(title: "logo feedback", steps: [], due: nil, waitingOn: "Ada", waitUntil: day(1)))
+        XCTAssertEqual(add("Waiting for Ada Lovelace: logo")?.waitingOn, "Ada Lovelace")
+        XCTAssertEqual(add("Waiting for Ada: logo")?.waitUntil, day(5), "three working days after a Thursday is Tuesday")
+        XCTAssertEqual(add("bekliyorum Ada: logo yarın")?.waitUntil, day(1))
+        XCTAssertNil(add("Waiting room sofa")?.waitingOn)
+        let task = TaskItem(parsed!, now: now), other = TaskItem(title: "other", createdAt: now)
+        XCTAssertEqual(TaskOrder.arrange([other, task], now: now, calendar: calendar).map(\.title), ["other"])
+        XCTAssertEqual(TaskOrder.waiting([other, task], now: now).map(\.title), ["logo feedback"])
+        XCTAssertEqual(TaskOrder.arrange([other, task], now: day(1), calendar: calendar).map(\.title), ["logo feedback", "other"])
+    }
+
+    func testOldTaskFilesStillLoad() throws {
+        let old = #"[{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","title":"x","steps":[],"createdAt":1,"touchedAt":1,"focusSeconds":0}]"#
+        XCTAssertEqual(try JSONDecoder().decode([TaskItem].self, from: Data(old.utf8)).first?.title, "x")
+    }
+
+    func testWaitingSessions() {
+        let out = #"""
+        [{"pid":1,"cwd":"/a/northwind","status":"waiting","waitingFor":"permission prompt"},{"pid":2,"cwd":"/a/halo","status":"busy"},{"pid":3,"cwd":"/a/site","status":"waiting","waitingFor":"input needed"}]
+        """#
+        let found = AgentSession.waiting(in: out)
+        XCTAssertEqual(found.map(\.name), ["northwind", "site"])
+        XCTAssertEqual(found.map(\.reason), ["needs permission", "needs your answer"])
+        XCTAssertEqual(AgentSession.waiting(in: "unknown command"), [])
+    }
+
+    func testForecast() {
+        let reset = now.addingTimeInterval(4 * 3_600)
+        func samples(_ used: [Double], reset: Date) -> [Forecast.Sample] {
+            used.enumerated().map { .init(at: now.addingTimeInterval(Double($0.offset - used.count + 1) * 900), used: $0.element, resetsAt: reset) }
+        }
+        // 30 points in 45 minutes, 40 left: one hour to go.
+        XCTAssertEqual(Forecast.runsOut(samples([0.3, 0.4, 0.5, 0.6], reset: reset), now: now)!.timeIntervalSince(now), 3_600, accuracy: 1)
+        XCTAssertNil(Forecast.runsOut(samples([0.3, 0.6], reset: reset), now: now), "two readings are a guess")
+        XCTAssertNil(Forecast.runsOut(samples([0.6, 0.61, 0.62, 0.62], reset: reset), now: now), "barely used")
+        XCTAssertNil(Forecast.runsOut(samples([0.3, 0.4, 0.5, 0.6], reset: now.addingTimeInterval(1_800)), now: now), "resets first")
+    }
+
+    // MARK: Reminders
+
+    /// Runs one round of sync against a pretend Reminders list.
+    private func sync(_ tasks: inout [TaskItem], _ list: inout [ReminderSync.Remote], _ state: inout ReminderSync.State) {
+        let plan = ReminderSync.plan(tasks: tasks, remote: list, state: state, now: now, calendar: calendar)
+        tasks = plan.tasks; state = plan.state
+        list.removeAll { plan.remove.contains($0.id) }
+        for item in plan.update { list[list.firstIndex { $0.id == item.id }!] = item }
+        for task in plan.create {
+            let id = "r\(UUID())"
+            list.append(.init(id: id, title: task.title, due: task.due, done: false)); state.link(id, to: task)
+        }
+        // A second round right after must find nothing to do.
+        let again = ReminderSync.plan(tasks: tasks, remote: list, state: state, now: now, calendar: calendar)
+        XCTAssertEqual(again, .init(tasks: tasks, state: state))
+    }
+
+    func testRemindersBothWays() {
+        var tasks = [TaskItem(title: "Mac task", createdAt: day(-1))], list: [ReminderSync.Remote] = [], state = ReminderSync.State()
+        sync(&tasks, &list, &state)
+        XCTAssertEqual(list.map(\.title), ["Mac task"])
+
+        list.append(.init(id: "phone", title: "Northwind: logo, landing friday", due: nil, done: false))
+        sync(&tasks, &list, &state)
+        XCTAssertEqual(tasks.first?.title, "Northwind"); XCTAssertEqual(tasks.first?.steps.map(\.title), ["logo", "landing"])
+        XCTAssertEqual(list.last, .init(id: "phone", title: "Northwind", due: day(1), done: false))
+
+        list[0].done = true; tasks[0].title = "Northwind site"
+        sync(&tasks, &list, &state)
+        XCTAssertNotNil(tasks[1].doneAt); XCTAssertEqual(list[1].title, "Northwind site")
+
+        tasks.removeAll { $0.title == "Northwind site" }
+        sync(&tasks, &list, &state)
+        XCTAssertEqual(list.map(\.title), ["Mac task"])
+    }
+
+    func testRemindersNeverLoseATask() {
+        var tasks = [TaskItem(title: "a", createdAt: now), TaskItem(title: "b", createdAt: now)], list: [ReminderSync.Remote] = [], state = ReminderSync.State()
+        sync(&tasks, &list, &state)
+        // iCloud has not loaded yet: nothing is dropped or sent twice.
+        let empty = ReminderSync.plan(tasks: tasks, remote: [], state: state, now: now, calendar: calendar)
+        XCTAssertEqual(empty, .init(tasks: tasks, state: state))
+        // New identifiers after a full sync.
+        list = list.map { .init(id: "new" + $0.id, title: $0.title, due: $0.due, done: $0.done) }
+        sync(&tasks, &list, &state)
+        XCTAssertEqual(tasks.count, 2); XCTAssertEqual(list.count, 2)
+        // Deleted on the phone: stays on the Mac, is not sent back.
+        list.removeAll { $0.title == "a" }
+        sync(&tasks, &list, &state)
+        XCTAssertEqual(tasks.map(\.title), ["a", "b"]); XCTAssertEqual(list.map(\.title), ["b"])
+        // A lost task file must not wipe the phone.
+        list.append(.init(id: "c", title: "c", due: nil, done: false)); sync(&tasks, &list, &state)
+        XCTAssertEqual(ReminderSync.plan(tasks: [], remote: list, state: state, now: now, calendar: calendar).remove, [])
+    }
+
     func testClaudeUsage() throws {
         let json = Data(#"""
         {"oauthAccount":{"accountUuid":"a","organizationUuid":"o","emailAddress":"x@y.z","organizationType":"claude_max","userRateLimitTier":"default_claude_max_20x"},

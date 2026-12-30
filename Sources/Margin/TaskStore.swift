@@ -11,6 +11,21 @@ final class TaskStore: ObservableObject {
     init() { tasks = isDemo ? Demo.tasks : Disk.load([TaskItem].self, "tasks.json") ?? [] }
 
     var arranged: [TaskItem] { TaskOrder.arrange(tasks) }
+    var waiting: [TaskItem] { TaskOrder.waiting(tasks) }
+
+    /// Called when the panel opens: the forgotten task on show starts its turn, so the next one follows in a few days.
+    func beginTurn() {
+        guard !isDemo, let task = TaskOrder.forgotten(tasks), !task.hasTurn(now: Date()), let index = tasks.firstIndex(where: { $0.id == task.id }) else { return }
+        tasks[index].turnAt = Date()
+        Disk.save(tasks, "tasks.json")
+    }
+
+    /// Takes in changes made on the phone. Older undo steps no longer fit, so they go.
+    func merge(_ merged: [TaskItem]) {
+        history = []; undoLabel = nil
+        tasks = merged
+        Disk.save(tasks, "tasks.json")
+    }
 
     private func change(_ label: String? = nil, _ edit: (inout [TaskItem]) -> Void) {
         history.append(tasks)
@@ -33,7 +48,7 @@ final class TaskStore: ObservableObject {
     @discardableResult
     func add(_ text: String) -> UUID? {
         guard let parsed = QuickAdd.parse(text) else { return nil }
-        let task = TaskItem(title: parsed.title, steps: parsed.steps.map { Step(title: $0) }, due: parsed.due)
+        let task = TaskItem(parsed)
         change { $0.insert(task, at: 0) }
         return task.id
     }
@@ -42,6 +57,14 @@ final class TaskStore: ObservableObject {
     func delete(_ id: UUID) { change("Deleted") { $0.removeAll { $0.id == id } } }
     func touch(_ id: UUID) { edit(id) { _ in } }
     func setDue(_ id: UUID, _ due: Date?) { edit(id) { $0.due = due } }
+
+    /// `days` counts working days. `nil` ends the wait.
+    func wait(_ id: UUID, days: Int?) {
+        edit(id, days == nil ? nil : "Waiting") { task in
+            task.waitUntil = days.map { TaskOrder.addWorkingDays($0, to: Date()) }
+            if days == nil { task.waitingOn = nil }
+        }
+    }
 
     func moveToTop(_ id: UUID) {
         guard let index = tasks.firstIndex(where: { $0.id == id }) else { return }
@@ -54,6 +77,7 @@ final class TaskStore: ObservableObject {
         edit(id) {
             $0.title = parsed.title
             if let due = parsed.due { $0.due = due }
+            if let until = parsed.waitUntil { $0.waitUntil = until; $0.waitingOn = parsed.waitingOn }
             $0.steps += parsed.steps.map { Step(title: $0) }
         }
     }
