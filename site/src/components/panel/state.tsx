@@ -4,15 +4,14 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useReducer,
 import { demoTasks, type Task } from "@/lib/demo";
 import type { Parsed } from "@/lib/quickadd";
 
-type State = { tasks: Task[]; past: Task[][]; expanded: string[]; timer: { id: string; endsAt: number } | null };
+type State = { tasks: Task[]; past: Task[][]; expanded: string[] };
 
 type Action =
   | { type: "toggleTask"; id: string }
   | { type: "toggleStep"; id: string; step: string }
   | { type: "expand"; id: string }
   | { type: "add"; parsed: Parsed }
-  | { type: "undo" }
-  | { type: "timer"; id: string | null };
+  | { type: "undo" };
 
 let added = 0;
 
@@ -58,8 +57,6 @@ function reducer(state: State, a: Action): State {
       const prev = state.past[state.past.length - 1];
       return prev ? { ...state, tasks: prev, past: state.past.slice(0, -1) } : state;
     }
-    case "timer":
-      return { ...state, timer: a.id ? { id: a.id, endsAt: Date.now() + 25 * 60 * 1000 } : null };
   }
 }
 
@@ -74,7 +71,7 @@ type Ctx = {
 const PanelCtx = createContext<Ctx | null>(null);
 
 export function PanelProvider({ children }: { children: React.ReactNode }) {
-  const [state, dispatch] = useReducer(reducer, { tasks: demoTasks, past: [], expanded: [], timer: null });
+  const [state, dispatch] = useReducer(reducer, { tasks: demoTasks, past: [], expanded: [] });
   const today = useToday();
   const greeting = !today ? "Good evening" : today.getHours() < 12 ? "Good morning" : today.getHours() < 18 ? "Good afternoon" : "Good evening";
   const value = useMemo(() => ({ state, dispatch, today, greeting, canUndo: state.past.length > 0 }), [state, today, greeting]);
@@ -96,18 +93,6 @@ export function useToday() {
     return () => clearInterval(id);
   }, []);
   return now;
-}
-
-export function useCountdown(endsAt: number | null) {
-  const [, tick] = useState(0);
-  useEffect(() => {
-    if (!endsAt) return;
-    const id = setInterval(() => tick((x) => x + 1), 1000);
-    return () => clearInterval(id);
-  }, [endsAt]);
-  if (!endsAt) return null;
-  const left = Math.max(0, Math.round((endsAt - Date.now()) / 1000));
-  return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
 }
 
 export function useUndoKey(enabled: boolean) {

@@ -6,7 +6,8 @@ import { Story } from "@/components/Story";
 import { Resurface } from "@/components/Resurface";
 import { Private } from "@/components/Private";
 import { Install } from "@/components/Install";
-import { Footer } from "@/components/Footer";
+import { Finale } from "@/components/Finale";
+import { Waiting } from "@/components/Waiting";
 
 export default function Home() {
   return (
@@ -17,10 +18,11 @@ export default function Home() {
         <Statements />
         <Story />
         <Resurface />
+        <Waiting />
         <Private />
         <Install />
       </main>
-      <Footer />
+      <Finale />
     </Desktop>
   );
 }

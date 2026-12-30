@@ -1,191 +1,223 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "motion/react";
+import { AnimatePresence, LayoutGroup, motion, useMotionValueEvent, useScroll, useTransform, type MotionValue } from "motion/react";
 import { Ring } from "./panel/Tasks";
+import { useSceneLight } from "@/lib/sceneLight";
 
-const DAYS = 12;
-const HALO = { id: "halo", title: "Logo for Halo" };
-const TODAY = { id: "nw", title: "Northwind website" };
-// One new thing lands each day and pushes older things down.
-const ARRIVALS = ["Renew domains", "Conference talk", "Portfolio refresh", "Try the new camera", "Book flights", "Update invoices"].map((title, i) => ({
-  id: `a${i}`,
-  title,
-}));
+/** One story: you add it, newer things bury it, Margin brings it back with its age. */
+const STEPS = [
+  { day: "Day 1.", line: "You add it." },
+  { day: "Day 4.", line: "Newer things bury it." },
+  { day: "Day 12.", line: "Margin brings it back." },
+] as const;
 
-function listFor(day: number) {
-  const fresh = ARRIVALS.slice(0, Math.min(day, ARRIVALS.length)).reverse();
-  return day >= 7 ? [TODAY, HALO, ...fresh] : [TODAY, ...fresh, HALO];
-}
+const HALO = "Logo for Halo";
+const START = ["Renew domains", "Conference talk", "Portfolio refresh", "Try the new camera", "Book flights"];
+const NEWER = ["Update invoices", "Call the printer", "Plan the offsite", "Send the proposal", "Order business cards"];
+const ROWS = 6;
+const ROW = 60;
 
-function caption(day: number) {
-  if (day === 0) return "You promise Halo a logo. It goes on the list.";
-  if (day < 4) return "Newer things land on top. It moves down a row each day.";
-  if (day < 7) return "It slips out of view. Most lists stop here.";
-  return "A week untouched, and it comes back, with its age beside it.";
+const BLUE = "radial-gradient(90% 80% at 75% 35%, #2c5f93 0%, #14304f 45%, #070a10 100%)";
+const WARM = "radial-gradient(90% 80% at 75% 35%, #9a5634 0%, #4a2618 45%, #0c0807 100%)";
+
+/** The list on a given step; during step 1, `newer` of the newer tasks have landed on top. */
+function listFor(step: number, newer: number): string[] {
+  if (step === 0) return [HALO, ...START];
+  const fresh = NEWER.slice(0, step === 1 ? newer : NEWER.length).reverse();
+  return step === 1 ? [...fresh, HALO, ...START] : [HALO, ...fresh, ...START];
 }
 
 export function Resurface() {
   return (
-    <section id="resurfacing" aria-label="Resurfacing" className="relative scroll-mt-[var(--menubar-h)] bg-ink">
-      <div className="motion-reduce:hidden">
+    <section id="resurfacing" aria-labelledby="resurfacing-title" className="relative scroll-mt-[var(--menubar-h)] bg-ink">
+      <div className="hidden lg:motion-safe:block">
         <Scrubbed />
       </div>
-      <div className="hidden motion-reduce:block">
-        <Still />
+      <div className="lg:motion-safe:hidden">
+        <Stacked />
       </div>
     </section>
   );
 }
 
-function Intro() {
+function Headline({ id }: { id?: string }) {
   return (
     <div>
       <p className="text-[12.5px] font-medium tracking-[0.02em] text-[#F0A283]">Resurfacing</p>
-      <h2 className="mt-3 text-[34px] leading-[1.08] font-semibold tracking-[-0.03em] text-balance sm:text-[52px]">
+      <h2 id={id} className="mt-3 text-[34px] leading-[1.08] font-semibold tracking-[-0.03em] text-balance sm:text-[46px]">
         Nothing big <span className="text-white/55">gets buried.</span>
       </h2>
-      <p className="mt-5 max-w-[460px] text-[16px] leading-[1.6] text-white/75">
-        Overdue and due today come first. Then the one task you have not touched for the longest time, seven days or more, rises with its age beside it.
-        One at a time, so it stays a nudge.
-      </p>
     </div>
   );
 }
 
+const RULE = "Overdue and due today come first. Then the one task untouched for 7 days or more.";
+
 function Scrubbed() {
   const ref = useRef<HTMLDivElement>(null);
-  const [day, setDay] = useState(0);
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
-  useMotionValueEvent(scrollYProgress, "change", (p) => {
-    const d = Math.max(0, Math.min(DAYS, Math.round(p * 1.15 * DAYS)));
-    setDay((x) => (x === d ? x : d));
+  const [state, setState] = useState({ step: 0, newer: 0 });
+  const { scrollYProgress: p } = useScroll({ target: ref, offset: ["start start", "end end"] });
+  useMotionValueEvent(p, "change", (v) => {
+    const step = v < 0.24 ? 0 : v < 0.62 ? 1 : 2;
+    const newer = step === 1 ? Math.min(NEWER.length, 1 + Math.floor(((v - 0.24) / 0.3) * NEWER.length)) : 0;
+    setState((s) => (s.step === step && s.newer === newer ? s : { step, newer }));
   });
+  const warm = useTransform(p, [0.6, 0.7], [0, 1]);
+  const { scrollYProgress: around } = useScroll({ target: ref, offset: ["start end", "end start"] });
+  const light = useSceneLight(ref, around);
+
   return (
-    <div ref={ref} className="relative h-[320vh]">
-      <div className="sticky top-[var(--menubar-h)] flex h-[calc(100svh-var(--menubar-h))] items-center overflow-hidden">
-        <Glow on={day >= 7} />
-        <Stage day={day} />
+    <div ref={ref} className="relative h-[380vh]">
+      <div className="sticky top-[var(--menubar-h)] h-[calc(100svh-var(--menubar-h))] overflow-hidden">
+        <Atmosphere warm={warm} light={light} />
+        <div className="relative mx-auto grid h-full max-w-[1240px] grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-16 px-10">
+          <div>
+            <Headline id="resurfacing-title" />
+            <div className="relative mt-14 min-h-[2.3em] text-[clamp(38px,4.2vw,62px)] leading-[1.05] font-semibold tracking-[-0.035em]" aria-live="polite">
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.p
+                  key={state.step}
+                  initial={{ opacity: 0, y: 26, filter: "blur(8px)" }}
+                  animate={{ opacity: 1, y: 0, filter: "blur(0px)", transitionEnd: { filter: "none" } }}
+                  exit={{ opacity: 0, y: -26, filter: "blur(8px)" }}
+                  transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  <span className={state.step === 2 ? "text-[#F6B49A]" : "text-[#9cc4ff]"}>{STEPS[state.step].day}</span>{" "}
+                  <span className="text-white">{STEPS[state.step].line}</span>
+                </motion.p>
+              </AnimatePresence>
+            </div>
+            <Dots step={state.step} />
+            <p className="mt-10 max-w-[400px] text-[14.5px] leading-[1.55] text-white/60">{RULE}</p>
+          </div>
+          <div className="flex justify-center">
+            <List items={listFor(state.step, state.newer)} step={state.step} />
+          </div>
+        </div>
       </div>
     </div>
   );
 }
 
-function Still() {
-  return (
-    <div className="relative overflow-hidden py-28">
-      <Glow on />
-      <Stage day={DAYS} />
-    </div>
-  );
-}
-
-function Glow({ on }: { on: boolean }) {
+/** Blue while the task sinks, warming to orange as it rises. Lit only while the scene is on screen. */
+function Atmosphere({ warm, light }: { warm: MotionValue<number>; light: MotionValue<number> }) {
+  const cool = useTransform(warm, (w) => 1 - w);
   return (
     <>
-      <div
-        aria-hidden
-        className="absolute inset-0 transition-opacity duration-[1400ms]"
-        style={{ opacity: on ? 1 : 0, background: "radial-gradient(60% 55% at 72% 50%, rgba(217,119,87,.28), rgba(217,119,87,0) 70%)" }}
-      />
-      <div
-        aria-hidden
-        className="absolute inset-0 transition-opacity duration-[1400ms]"
-        style={{ opacity: on ? 0 : 1, background: "radial-gradient(60% 55% at 72% 50%, rgba(80,110,160,.14), rgba(80,110,160,0) 70%)" }}
-      />
-      <div aria-hidden className="grain absolute inset-0" />
+      <motion.div aria-hidden className="absolute inset-0" style={{ opacity: light }}>
+        <motion.div className="absolute inset-0" style={{ background: BLUE, opacity: cool }} />
+        <motion.div className="absolute inset-0" style={{ background: WARM, opacity: warm }} />
+        <div className="grain absolute inset-0" />
+      </motion.div>
     </>
   );
 }
 
-function Stage({ day }: { day: number }) {
-  const list = listFor(day);
-  const risen = day >= 7;
-  const ROWS = 5;
-  const ROW = 46;
+function Dots({ step }: { step: number }) {
   return (
-    <div className="relative mx-auto grid w-full max-w-[1180px] items-center gap-10 px-5 sm:px-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-16">
-      <div>
-        <Intro />
-        <div className="mt-8 hidden lg:block">
-          <DayCounter day={day} />
-        </div>
-      </div>
-      <div className="flex flex-col items-center">
-        <div className="mb-5 lg:hidden">
-          <DayCounter day={day} compact />
-        </div>
-        <div className="glass w-full max-w-[440px] rounded-[24px] p-3.5">
-          <p className="px-2 pt-1 pb-2 text-[12px] font-medium text-dim">Tasks</p>
-          <div className="relative overflow-hidden" style={{ height: ROWS * ROW + 22 }}>
-            <ul className="relative">
-              <AnimatePresence initial={false}>
-                {list.map((t, i) => {
-                  const isHalo = t.id === HALO.id;
-                  const fade = isHalo && !risen ? Math.max(0.35, 1 - day * 0.1) : 1;
-                  const vis = i < ROWS ? fade : i === ROWS ? fade * 0.6 : 0;
-                  return (
-                    <motion.li
-                      key={t.id}
-                      layout="position"
-                      initial={{ opacity: 0, y: -12 }}
-                      animate={{ opacity: vis, y: 0 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ type: "spring", stiffness: 260, damping: 32 }}
-                      className="relative flex items-center gap-3 rounded-[12px] px-2.5"
-                      style={{ height: ROW }}
-                    >
-                      {isHalo && risen && (
-                        <motion.span
-                          layoutId="halo-glow"
-                          aria-hidden
-                          className="absolute inset-0 rounded-[12px] border border-[#D97757]/40 bg-[#D97757]/[.1] shadow-[0_0_40px_-6px_rgba(217,119,87,.45)]"
-                        />
-                      )}
-                      <span className="relative">
-                        <Ring progress={t.id === TODAY.id ? 1 / 3 : 0} done={false} size={20} />
-                      </span>
-                      <span className={`relative flex-1 truncate text-[15px] ${isHalo && !risen ? "text-dim" : "text-white"}`}>{t.title}</span>
-                      {t.id === TODAY.id && <span className="relative text-[12.5px] text-[#F0A283]">Today</span>}
-                      {isHalo && risen && (
-                        <motion.span
-                          initial={{ opacity: 0, scale: 0.8 }}
-                          animate={{ opacity: 1, scale: 1 }}
-                          className="relative rounded-[5px] bg-[#D97757]/20 px-1.5 py-px font-mono text-[12px] font-medium text-[#F6B49A] tabular-nums"
-                        >
-                          {day}d
-                        </motion.span>
-                      )}
-                    </motion.li>
-                  );
-                })}
-              </AnimatePresence>
-            </ul>
-            <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[rgb(18,19,21)] to-transparent" />
-          </div>
-        </div>
-        <p className="mt-5 min-h-[48px] max-w-[440px] text-center text-[15px] leading-[1.55] text-white/75" aria-live="polite">
-          {caption(day)}
-        </p>
+    <div aria-hidden className="mt-8 flex items-center gap-2">
+      {STEPS.map((_, i) => (
+        <span
+          key={i}
+          className="h-[3px] rounded-full transition-all duration-500"
+          style={{ width: i === step ? 36 : 14, background: i === step ? (step === 2 ? "#D97757" : "#9cc4ff") : "rgba(255,255,255,.22)" }}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** The panel's task list, large. The same task stays tinted so the eye can follow it. */
+function List({ items, step, size = "lg" }: { items: string[]; step: number; size?: "lg" | "sm" }) {
+  const lg = size === "lg";
+  const row = lg ? ROW : 44;
+  const risen = step === 2;
+  return (
+    <div className={`panel relative w-full overflow-hidden rounded-[26px] ${lg ? "max-w-[500px] px-4 pt-4 pb-2" : "px-3 pt-3 pb-1.5"}`}>
+      <div aria-hidden className="grain absolute inset-0" />
+      <p className={`relative px-2.5 pb-2 font-medium text-white/65 ${lg ? "text-[13px]" : "text-[11.5px]"}`}>
+        Tasks <span className="ml-1 text-white/40 tabular-nums">{items.length}</span>
+      </p>
+      <div
+        className={`relative overflow-hidden ${lg || items.length > ROWS ? "[mask-image:linear-gradient(180deg,#000_70%,transparent)]" : ""}`}
+        style={{ height: (lg ? ROWS : Math.min(ROWS, items.length)) * row - (lg ? 8 : 0) }}
+      >
+        <LayoutGroup>
+          <ul>
+            <AnimatePresence initial={false}>
+              {items.slice(0, ROWS + 1).map((t, i) => {
+                const halo = t === HALO;
+                const sunk = halo && step === 1;
+                return (
+                  <motion.li
+                    key={t}
+                    layout="position"
+                    initial={{ opacity: 0, y: -14 }}
+                    animate={{ opacity: sunk ? 0.55 : 1, y: 0 }}
+                    exit={{ opacity: 0 }}
+                    transition={halo && risen ? { type: "spring", stiffness: 80, damping: 17 } : { type: "spring", stiffness: 260, damping: 32 }}
+                    className={`relative flex items-center rounded-[14px] ${lg ? "gap-3.5 px-3" : "gap-3 px-2.5"}`}
+                    style={{ height: row, zIndex: halo ? 2 : 1 }}
+                  >
+                    {halo && (
+                      <span
+                        aria-hidden
+                        className="absolute inset-0 rounded-[14px] transition-[background-color,box-shadow] duration-700"
+                        style={{
+                          background: risen ? "rgba(217,119,87,.16)" : "rgba(120,170,240,.13)",
+                          boxShadow: risen ? "0 0 46px -8px rgba(217,119,87,.55)" : "none",
+                        }}
+                      />
+                    )}
+                    <span className="relative">
+                      <Ring progress={0} done={false} size={lg ? 22 : 18} />
+                    </span>
+                    <span className={`relative flex-1 truncate ${lg ? "text-[18px]" : "text-[14px]"} ${halo ? "font-medium text-white" : "text-white/80"}`}>{t}</span>
+                    {halo && step === 0 && <span className={`relative text-white/50 ${lg ? "text-[13px]" : "text-[11.5px]"}`}>New</span>}
+                    {halo && risen && (
+                      <motion.span
+                        initial={{ opacity: 0, scale: 0.7 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        transition={{ delay: 0.45, type: "spring", stiffness: 300, damping: 20 }}
+                        className={`relative rounded-[6px] bg-[#D97757]/20 px-1.5 py-px font-mono font-medium text-[#F6B49A] tabular-nums ${lg ? "text-[13.5px]" : "text-[11.5px]"}`}
+                      >
+                        12d
+                      </motion.span>
+                    )}
+                    {i >= ROWS && <span className="sr-only">more</span>}
+                  </motion.li>
+                );
+              })}
+            </AnimatePresence>
+          </ul>
+        </LayoutGroup>
       </div>
     </div>
   );
 }
 
-function DayCounter({ day, compact = false }: { day: number; compact?: boolean }) {
+/** Phones and reduced motion: the same three steps, stacked. */
+function Stacked() {
   return (
-    <div aria-hidden>
-      <p className={`font-semibold tracking-[-0.035em] tabular-nums whitespace-nowrap ${compact ? "text-center text-[30px]" : "text-[52px] leading-none xl:text-[60px]"}`}>
-        <span className="text-white">Day {day}</span> <span className="text-white/35">untouched</span>
-      </p>
-      <div className={`mt-5 flex gap-[6px] ${compact ? "justify-center" : ""}`}>
-        {Array.from({ length: DAYS + 1 }, (_, i) => (
-          <span
-            key={i}
-            className={`${compact ? "h-5" : "h-8"} w-[4px] rounded-full transition-colors duration-300`}
-            style={{ background: i > day ? "rgba(255,255,255,.12)" : i >= 7 ? "#D97757" : "rgba(255,255,255,.7)" }}
-          />
-        ))}
+    <div className="relative overflow-hidden px-5 py-24 sm:py-32">
+      <div aria-hidden className="absolute inset-0" style={{ background: "linear-gradient(180deg, #060708 0%, #0f2338 22%, #10233a 50%, #3a2014 82%, #060708 100%)" }} />
+      <div aria-hidden className="grain absolute inset-0" />
+      <div className="relative mx-auto max-w-[520px]">
+        <Headline />
+        <ol className="mt-14 space-y-16">
+          {STEPS.map((s, i) => (
+            <li key={s.day}>
+              <p className="text-[30px] leading-[1.1] font-semibold tracking-[-0.03em] sm:text-[36px]">
+                <span className={i === 2 ? "text-[#F6B49A]" : "text-[#9cc4ff]"}>{s.day}</span> <span className="text-white">{s.line}</span>
+              </p>
+              <div className="mt-6">
+                <List items={listFor(i, NEWER.length)} step={i} size="sm" />
+              </div>
+            </li>
+          ))}
+        </ol>
+        <p className="mt-12 text-[14.5px] leading-[1.55] text-white/65">{RULE}</p>
       </div>
     </div>
   );

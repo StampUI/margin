@@ -2,7 +2,7 @@ import { site } from "@/config";
 
 export function Footer() {
   return (
-    <footer className="border-t border-white/[.07] bg-ink px-5 py-10 sm:px-10">
+    <footer className="relative z-10 px-5 py-8 sm:px-10">
       <div className="mx-auto flex max-w-[1180px] flex-col gap-5 text-[13.5px] text-white/65 sm:flex-row sm:items-center sm:justify-between">
         <p>
           <span className="font-semibold text-white">Margin</span>

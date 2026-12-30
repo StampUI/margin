@@ -6,7 +6,27 @@ import { Panel } from "./panel/Panel";
 import { PanelProvider } from "./panel/state";
 import { IClose } from "./panel/icons";
 
-type Ctx = { open: boolean; setOpen: (v: boolean) => void; toggle: () => void; seen: boolean; clockRef: React.RefObject<HTMLButtonElement | null> };
+type Ctx = {
+  /** The overlay panel, opened by the clock anywhere below the hero. */
+  open: boolean;
+  setOpen: (v: boolean) => void;
+  /** The panel that lives in the hero on wide screens. Non-modal. */
+  hero: boolean;
+  setHero: (v: boolean) => void;
+  /** True when the clock should drive the hero panel instead of the overlay. */
+  heroMode: boolean;
+  setHeroInView: (v: boolean) => void;
+  wide: boolean;
+  /** The clock: closes what is open, else opens the right panel. */
+  toggle: () => void;
+  openPanel: () => void;
+  expanded: boolean;
+  seen: boolean;
+  /** Bumped by "Try it here" to move focus into the hero panel. */
+  heroFocus: number;
+  tryIt: () => void;
+  clockRef: React.RefObject<HTMLButtonElement | null>;
+};
 const DesktopCtx = createContext<Ctx | null>(null);
 
 export function useDesktop() {
@@ -15,36 +35,95 @@ export function useDesktop() {
   return c;
 }
 
-/** The page is a desktop: it owns the panel that the menu bar clock opens. */
+/**
+ * The page is a desktop: it owns the panels the menu bar clock opens.
+ * On wide screens the hero holds a panel of its own; only one panel is ever shown.
+ */
 export function Desktop({ children }: { children: React.ReactNode }) {
   const [open, setOpenState] = useState(false);
+  const [hero, setHeroState] = useState(false);
+  const [heroInView, setHeroInView] = useState(true);
+  const [wide, setWide] = useState(false);
   const [seen, setSeen] = useState(false);
+  const [heroFocus, setHeroFocus] = useState(0);
   const clockRef = useRef<HTMLButtonElement>(null);
+  const arrived = useRef(false);
+  const heroMode = wide && heroInView;
+
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const on = () => setWide(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+
   const setOpen = useCallback((v: boolean) => {
     setOpenState(v);
-    if (v) setSeen(true);
+    if (v) {
+      setSeen(true);
+      setHeroState(false);
+    }
   }, []);
-  const toggle = useCallback(() => setOpen(!open), [open, setOpen]);
+  const setHero = useCallback((v: boolean) => setHeroState(v), []);
+
+  const toggle = useCallback(() => {
+    setSeen(true);
+    if (open) setOpenState(false);
+    else if (heroMode) setHeroState((h) => !h);
+    else setOpen(true);
+  }, [open, heroMode, setOpen]);
+
+  const openPanel = useCallback(() => {
+    if (open) return;
+    if (heroMode) setHeroState(true);
+    else setOpen(true);
+  }, [open, heroMode, setOpen]);
+
+  const tryIt = useCallback(() => {
+    if (heroMode) {
+      setHeroState(true);
+      setHeroFocus((n) => n + 1);
+    } else setOpen(true);
+  }, [heroMode, setOpen]);
+
+  // The hero panel arrives by itself, once, the first time the hero is seen on a wide screen.
+  useEffect(() => {
+    if (!heroMode || arrived.current || open) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const id = window.setTimeout(() => {
+      arrived.current = true;
+      setHeroState(true);
+    }, reduce ? 0 : 900);
+    return () => clearTimeout(id);
+  }, [heroMode, open]);
 
   // Option + Shift + Space, same as the app.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.altKey && e.shiftKey && e.code === "Space") {
         e.preventDefault();
-        setOpen(!open);
-      } else if (open && e.key === "Escape") {
-        setOpen(false);
+        toggle();
+      } else if (e.key === "Escape") {
+        if (open) setOpen(false);
+        else if (hero && heroMode) setHeroState(false);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, setOpen]);
+  }, [open, hero, heroMode, toggle, setOpen]);
 
-  const value = useMemo(() => ({ open, setOpen, toggle, seen, clockRef }), [open, setOpen, toggle, seen]);
+  const expanded = open || (hero && heroMode);
+  const value = useMemo(
+    () => ({ open, setOpen, hero, setHero, heroMode, setHeroInView, wide, toggle, openPanel, expanded, seen, heroFocus, tryIt, clockRef }),
+    [open, setOpen, hero, setHero, heroMode, wide, toggle, openPanel, expanded, seen, heroFocus, tryIt],
+  );
   return (
     <DesktopCtx.Provider value={value}>
-      {children}
-      <Overlay />
+      <PanelProvider>
+        {children}
+        <Overlay />
+      </PanelProvider>
     </DesktopCtx.Provider>
   );
 }
@@ -117,9 +196,7 @@ function Overlay() {
             className="fixed right-0 bottom-0 z-50 flex w-[min(380px,100vw)] flex-col focus:outline-none"
             style={{ top: "var(--menubar-h)" }}
           >
-            <PanelProvider>
-              <Panel arrive className="h-full" />
-            </PanelProvider>
+            <Panel arrive className="h-full" />
             <button
               type="button"
               onClick={() => setOpen(false)}

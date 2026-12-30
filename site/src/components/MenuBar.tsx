@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useDesktop } from "./Desktop";
+import { Mark } from "./Mark";
 
 function useClock() {
   const [now, setNow] = useState<Date | null>(null);
@@ -12,13 +13,6 @@ function useClock() {
   }, []);
   return now;
 }
-
-const Mark = () => (
-  <svg width="15" height="15" viewBox="0 0 64 64" aria-hidden>
-    <rect x="3" y="3" width="58" height="58" rx="14" fill="none" stroke="currentColor" strokeWidth="5" />
-    <rect x="36" y="13" width="15" height="38" rx="5" fill="currentColor" />
-  </svg>
-);
 
 const StatusIcons = () => (
   <span className="hidden items-center gap-[14px] text-white/90 sm:flex" aria-hidden>
@@ -57,7 +51,7 @@ const NAV = [
 ];
 
 export function MenuBar() {
-  const { open, toggle, setOpen, seen, clockRef } = useDesktop();
+  const { expanded, toggle, openPanel, seen, clockRef, heroMode, wide } = useDesktop();
   const now = useClock();
   const hoverTimer = useRef<number | null>(null);
 
@@ -65,8 +59,8 @@ export function MenuBar() {
   const time = now ? now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "9:41 AM";
 
   const onEnter = (e: React.PointerEvent) => {
-    if (e.pointerType !== "mouse" || open) return;
-    hoverTimer.current = window.setTimeout(() => setOpen(true), 450);
+    if (e.pointerType !== "mouse" || expanded) return;
+    hoverTimer.current = window.setTimeout(openPanel, 450);
   };
   const onLeave = () => {
     if (hoverTimer.current) clearTimeout(hoverTimer.current);
@@ -78,7 +72,7 @@ export function MenuBar() {
     >
       <nav aria-label="Site" className="flex min-w-0 items-center gap-0.5">
         <a href="#top" className="flex items-center gap-2 rounded-[5px] px-1.5 py-[3px] font-semibold hover:bg-white/15">
-          <Mark />
+          <Mark size={14} lit />
           <span>Margin</span>
         </a>
         {NAV.map((n) => (
@@ -96,10 +90,11 @@ export function MenuBar() {
             onClick={toggle}
             onPointerEnter={onEnter}
             onPointerLeave={onLeave}
-            aria-expanded={open}
-            aria-haspopup="dialog"
-            aria-label={`${day}, ${time}. ${open ? "Close" : "Open"} the Margin panel`}
-            className={`relative rounded-[5px] px-2 py-[3px] whitespace-nowrap tabular-nums transition-colors ${open ? "bg-white/20" : "hover:bg-white/15"}`}
+            data-clock
+            aria-expanded={expanded}
+            aria-haspopup={heroMode ? undefined : "dialog"}
+            aria-label={`${day}, ${time}. ${expanded ? "Close" : "Open"} the Margin panel`}
+            className={`relative rounded-[5px] px-2 py-[3px] whitespace-nowrap tabular-nums transition-colors duration-300 ${expanded ? "bg-white/25" : "hover:bg-white/15"}`}
           >
             {!seen && (
               <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[6px] ring-1 ring-white/60" style={{ animation: "ring-pulse 2.4s cubic-bezier(.22,1,.36,1) infinite" }} />
@@ -107,7 +102,7 @@ export function MenuBar() {
             <span className="hidden sm:inline">{day}&nbsp;&nbsp;</span>
             {time}
           </button>
-          <ClockHint hidden={seen} />
+          <ClockHint hidden={seen || expanded || wide} />
         </div>
       </div>
     </header>
@@ -118,7 +113,7 @@ function ClockHint({ hidden }: { hidden: boolean }) {
   return (
     <div
       aria-hidden
-      className="pointer-events-none absolute top-[calc(100%+12px)] right-1 flex flex-col items-end transition-opacity duration-500"
+      className="pointer-events-none absolute top-[calc(100%+12px)] right-1 flex flex-col items-end transition-opacity duration-500 lg:hidden"
       style={{ opacity: hidden ? 0 : 1 }}
     >
       <svg width="10" height="6" viewBox="0 0 10 6" className="mr-5 -mb-px">

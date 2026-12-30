@@ -8,4 +8,4 @@ Marketing site for Margin. Next.js (App Router, static export), Tailwind v4, mot
 - Deploy: Cloudflare Pages, build command `pnpm build`, output directory `out`, root directory `site`. Point margin.stampui.com at it.
 - Links and the main button live in `src/config.ts`. Switch `primary` to a download when a public build exists.
 - The panel on the page is a real React component in `src/components/panel/`. Demo data is in `src/lib/demo.ts`.
-- `public/og.png` is a screenshot of `scripts/og.html` at 1200x630 (any headless browser works).
+- `public/og.png` is drawn by the app itself: `MARGIN_DEMO=1 MARGIN_SIZE=1200x630 MARGIN_SNAPSHOT=og.png swift run`, scaled to 1200x630.

@@ -1,49 +1,43 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { site } from "@/config";
 import { useDesktop } from "./Desktop";
 import { Shader, sceneFallback } from "./Shader";
-import { IGitHub } from "./panel/icons";
-
-function useDays() {
-  const [days, setDays] = useState<[string, string][]>([
-    ["Wed", "Dec 30"],
-    ["Thu", "Dec 31"],
-    ["Fri", "Jan 1"],
-  ]);
-  useEffect(() => {
-    const out: [string, string][] = [-1, 0, 1].map((o) => {
-      const d = new Date();
-      d.setDate(d.getDate() + o);
-      return [d.toLocaleDateString("en-US", { weekday: "short" }), d.toLocaleDateString("en-US", { month: "short", day: "numeric" })];
-    });
-    setDays(out);
-  }, []);
-  return days;
-}
+import { Panel } from "./panel/Panel";
+import { IClose, IGitHub } from "./panel/icons";
 
 export function Hero() {
-  const { setOpen } = useDesktop();
-  const days = useDays();
+  const { tryIt, setHeroInView, setOpen } = useDesktop();
+  const ref = useRef<HTMLElement>(null);
+
+  // The clock drives the hero panel only while most of the hero is on screen.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setHeroInView(e.intersectionRatio >= 0.45), { threshold: [0, 0.2, 0.45, 0.7, 1] });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [setHeroInView]);
 
   return (
-    <section id="top" className="relative isolate flex min-h-[max(100svh,720px)] flex-col overflow-hidden">
+    <section ref={ref} id="top" className="relative isolate flex min-h-[max(100svh,720px)] flex-col overflow-hidden">
       <div aria-hidden className="absolute inset-0 -z-10" style={{ background: sceneFallback }} />
       <Shader className="absolute inset-0 -z-10" />
       <div aria-hidden className="grain grain-strong absolute inset-0 -z-10" />
 
-      <div className="relative mx-auto flex w-full max-w-[1100px] flex-1 flex-col items-center px-5 pt-[calc(var(--menubar-h)+15vh)] text-center sm:pt-[calc(var(--menubar-h)+17vh)]">
+      <div className="relative mx-auto flex w-full max-w-[1100px] flex-1 flex-col items-center px-5 pt-[calc(var(--menubar-h)+15vh)] pb-16 text-center sm:pt-[calc(var(--menubar-h)+17vh)] lg:mx-0 lg:max-w-none lg:items-start lg:justify-center lg:pt-[var(--menubar-h)] lg:pr-[460px] lg:pb-0 lg:pl-[max(56px,7vw)] lg:text-left">
         <p className="frost mb-7 inline-flex items-center gap-2 rounded-full px-3 py-1 text-[12.5px] font-medium text-white">
           <span className="size-1.5 rounded-full bg-[#9cd0ff]" aria-hidden />
           Free and open source, for macOS
         </p>
-        <h1 className="text-[44px] leading-[1.02] font-semibold tracking-[-0.035em] text-balance text-white sm:text-[68px] lg:text-[84px]">
+        <h1 className="text-[44px] leading-[1.02] font-semibold tracking-[-0.035em] text-balance text-white sm:text-[68px] lg:text-[clamp(60px,6vw,100px)] lg:leading-[1]">
           Click the clock.
           <br />
           <span className="text-white/65">See your day.</span>
         </h1>
-        <p className="mt-6 max-w-[540px] text-[17px] leading-[1.5] text-pretty text-white/90 sm:text-[19px]">
+        <p className="mt-6 max-w-[540px] text-[17px] leading-[1.5] text-pretty text-white/90 sm:text-[19px] lg:max-w-[500px]">
           Margin opens a glass panel from the menu bar clock with your tasks, calendar, AI quota and week. The big things stop slipping.
         </p>
         <div className="mt-9 flex flex-col items-center gap-3 sm:flex-row">
@@ -57,63 +51,81 @@ export function Hero() {
           </a>
           <button
             type="button"
-            onClick={() => setOpen(true)}
+            onClick={tryIt}
             className="frost flex h-11 items-center gap-2 rounded-full px-5 text-[14.5px] font-semibold text-white transition-transform hover:scale-[1.02] active:scale-[.98]"
           >
             Try it here
             <kbd className="hidden rounded-[5px] bg-white/15 px-1.5 py-px font-sans text-[11px] font-medium text-white/90 sm:inline">⌥⇧Space</kbd>
           </button>
         </div>
+
+        <Peek onOpen={() => setOpen(true)} />
       </div>
 
-      <DateStrip days={days} />
+      <HeroPanel />
     </section>
   );
 }
 
-function DateStrip({ days }: { days: [string, string][] }) {
+/** Wide screens: the real panel slides in from the right edge under the clock. Non-modal, it never takes focus by itself. */
+function HeroPanel() {
+  const { hero, heroMode, setHero, wide, heroFocus } = useDesktop();
+  const reduce = useReducedMotion();
+  const ref = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!heroFocus || !hero) return;
+    const id = requestAnimationFrame(() => ref.current?.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true }));
+    return () => cancelAnimationFrame(id);
+  }, [heroFocus, hero]);
+
+  if (!wide) return null;
   return (
-    <div aria-hidden className="relative mt-16 h-[300px] w-full sm:h-[340px]">
-      {/* hairline frame grid, fading out toward the dark */}
-      <div className="absolute inset-0 [mask-image:linear-gradient(180deg,transparent,#000_18%,#000_55%,transparent)]">
-        <div className="absolute inset-x-0 top-[78px] h-px bg-white/15" />
-        <div className="absolute inset-x-0 top-[210px] h-px bg-white/10" />
-        <div className="absolute inset-y-0 left-1/3 hidden w-px bg-white/12 md:block" />
-        <div className="absolute inset-y-0 left-2/3 hidden w-px bg-white/12 md:block" />
-        {[33.333, 66.666].map((x) =>
-          [78, 210].map((y) => (
-            <span key={`${x}-${y}`} className="absolute hidden size-[5px] -translate-x-1/2 -translate-y-1/2 bg-white/50 md:block" style={{ left: `${x}%`, top: y }} />
-          )),
-        )}
+    <AnimatePresence>
+      {hero && (
+        <motion.aside
+          key="hero-panel"
+          ref={ref}
+          aria-label="Margin panel"
+          initial={reduce ? false : { x: "108%" }}
+          animate={{ x: 0, opacity: 1 }}
+          exit={reduce ? { opacity: 0 } : { x: "108%" }}
+          transition={reduce ? { duration: 0.15 } : { type: "spring", stiffness: 190, damping: 28 }}
+          className="absolute right-0 z-20 flex w-[380px] flex-col"
+          style={{ top: "calc(var(--menubar-h) + 4px)", bottom: 10 }}
+        >
+          <Panel arrive={!reduce} className="h-full" />
+          <button
+            type="button"
+            onClick={() => setHero(false)}
+            aria-label="Close panel"
+            tabIndex={heroMode ? 0 : -1}
+            className="absolute top-2.5 right-3 grid size-7 place-items-center rounded-full text-white/60 hover:bg-white/10 hover:text-white"
+          >
+            <IClose size={13} />
+          </button>
+        </motion.aside>
+      )}
+    </AnimatePresence>
+  );
+}
+
+/** Smaller screens: the top of the panel under the buttons, fading out. Tap to open the full one. */
+function Peek({ onOpen }: { onOpen: () => void }) {
+  return (
+    <div className="relative mt-14 h-[380px] w-full max-w-[380px] sm:mt-16 lg:hidden">
+      <div
+        inert
+        aria-hidden
+        className="h-[560px] overflow-hidden text-left [mask-image:linear-gradient(180deg,#000_42%,transparent_68%)]"
+      >
+        <Panel className="h-full rounded-[24px]" />
       </div>
-      <div className="relative grid h-full grid-cols-1 md:grid-cols-3">
-        {days.map(([d, date], i) => (
-          <div key={i} className={`flex flex-col items-center ${i !== 1 ? "hidden md:flex" : ""}`} style={{ opacity: i === 1 ? 1 : 0.55 }}>
-            <p className="pt-6 text-[26px] font-semibold tracking-[-0.02em] sm:text-[30px]">
-              <span className="text-white">{d}</span> <span className="text-white/55">{date}</span>
-            </p>
-            {i === 1 && (
-              <div className="frost mt-10 w-[min(300px,82vw)] overflow-hidden rounded-[18px] text-left">
-                <p className="border-b border-white/15 bg-white/10 px-4 py-2 text-[12.5px] font-medium text-white/90">Next</p>
-                <div className="px-4 py-3">
-                  <p className="text-[17px] font-medium text-white">Design review</p>
-                  <p className="text-[14px] text-white/70">10:30 to 11:00</p>
-                </div>
-              </div>
-            )}
-            {i === 0 && (
-              <div className="frost mt-10 flex items-center gap-2 rounded-full px-3 py-1.5 text-[13px] text-white">
-                Logo for Halo <span className="rounded-[5px] bg-[#D97757]/30 px-1.5 font-mono text-[11px] text-[#ffd2bf]">12d</span>
-              </div>
-            )}
-            {i === 2 && (
-              <div className="frost mt-10 flex items-center gap-2 rounded-full px-3 py-1.5 text-[13px] text-white">
-                <span className="size-2 rounded-full bg-[#5BB98B]" /> Renew domains
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
+      <button type="button" onClick={onOpen} aria-label="Open the Margin panel" className="absolute inset-0 rounded-[24px]">
+        <span className="frost absolute bottom-6 left-1/2 -translate-x-1/2 rounded-full px-3.5 py-1.5 text-[12.5px] font-medium whitespace-nowrap text-white">
+          Tap to open
+        </span>
+      </button>
     </div>
   );
 }

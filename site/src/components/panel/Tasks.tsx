@@ -4,8 +4,8 @@ import { useId, useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { dueLabel, resurface, type Task } from "@/lib/demo";
 import { parseQuickAdd } from "@/lib/quickadd";
-import { useCountdown, usePanel } from "./state";
-import { IChevron, IPlus, ITimer } from "./icons";
+import { usePanel } from "./state";
+import { IChevron, IPlus } from "./icons";
 
 export function Ring({ progress, done, size = 18 }: { progress: number; done: boolean; size?: number }) {
   const r = size / 2 - 1.5;
@@ -39,8 +39,6 @@ function TaskRow({ task, risen }: { task: Task; risen: boolean }) {
   const doneSteps = task.steps.filter((s) => s.done).length;
   const progress = task.steps.length ? doneSteps / task.steps.length : 0;
   const due = dueLabel(task.dueIn, today);
-  const timing = state.timer?.id === task.id;
-  const clock = useCountdown(timing ? state.timer!.endsAt : null);
   const stepsId = useId();
 
   return (
@@ -60,20 +58,6 @@ function TaskRow({ task, risen }: { task: Task; risen: boolean }) {
           <span className="rounded-[5px] bg-[#D97757]/15 px-1.5 py-px font-mono text-[10.5px] font-medium text-[#F0A283]" title={`Untouched for ${task.idleDays} days`}>
             {task.idleDays}d
           </span>
-        )}
-        {timing && clock ? (
-          <button type="button" onClick={() => dispatch({ type: "timer", id: null })} aria-label={`Stop focus timer, ${clock} left`} className="rounded-[5px] bg-[#5BB98B]/15 px-1.5 py-px font-mono text-[10.5px] text-[#7fd3a8] tabular-nums">
-            {clock}
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => dispatch({ type: "timer", id: task.id })}
-            aria-label={`Start a 25 minute focus timer for ${task.title}`}
-            className="grid size-5 place-items-center rounded-md text-dim opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 hover:text-white"
-          >
-            <ITimer size={13} />
-          </button>
         )}
         {due && !task.done && <span className={`text-[11.5px] tabular-nums ${task.dueIn !== null && task.dueIn <= 0 ? "text-[#F0A283]" : "text-dim"}`}>{due}</span>}
         {task.steps.length > 0 && (

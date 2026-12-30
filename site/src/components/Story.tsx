@@ -1,12 +1,14 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { useMotionValueEvent, useScroll } from "motion/react";
+import { motion, useMotionValueEvent, useScroll } from "motion/react";
+import { useSceneLight } from "@/lib/sceneLight";
 import { Panel, type SectionKey } from "./panel/Panel";
 import { PanelProvider } from "./panel/state";
 import { Tasks } from "./panel/Tasks";
 import { Accounts, Activity, Today } from "./panel/Sections";
 import { Composer } from "./panel/Composer";
+import { useDesktop } from "./Desktop";
 
 type Item = { key: SectionKey; title: string; body: string; tint: string };
 
@@ -58,7 +60,9 @@ export function Story() {
   return (
     <section id="tour" aria-label="Tour of the panel" className="relative scroll-mt-[var(--menubar-h)]">
       <div className="hidden lg:motion-safe:block">
-        <Pinned />
+        <PanelProvider>
+          <Pinned />
+        </PanelProvider>
       </div>
       <div className="lg:motion-safe:hidden">
         <Stacked />
@@ -69,8 +73,11 @@ export function Story() {
 
 function Pinned() {
   const ref = useRef<HTMLDivElement>(null);
+  const { open } = useDesktop();
   const [active, setActive] = useState(0);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
+  const { scrollYProgress: around } = useScroll({ target: ref, offset: ["start end", "end start"] });
+  const light = useSceneLight(ref, around);
   useMotionValueEvent(scrollYProgress, "change", (p) => {
     const i = Math.min(ITEMS.length - 1, Math.max(0, Math.floor(p * ITEMS.length * 0.999)));
     setActive((a) => (a === i ? a : i));
@@ -87,77 +94,65 @@ function Pinned() {
   return (
     <div ref={ref} style={{ height: `${ITEMS.length * 85 + 15}vh` }} className="relative">
       <div className="sticky top-[var(--menubar-h)] h-[calc(100vh-var(--menubar-h))] overflow-hidden">
-        {/* atmosphere: one layer per stage, crossfaded */}
-        {ITEMS.map((it, i) => (
-          <div
-            key={it.key}
-            aria-hidden
-            className="absolute inset-0 transition-opacity duration-[1200ms] ease-out"
-            style={{ background: it.tint, opacity: active === i ? 1 : 0 }}
-          />
-        ))}
-        <div aria-hidden className="grain absolute inset-0" />
-        <div aria-hidden className="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-ink to-transparent" />
-        <div aria-hidden className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-ink to-transparent" />
+        {/* atmosphere: one layer per stage, crossfaded; it rises out of the dark as the section arrives and sinks as it leaves */}
+        <motion.div aria-hidden className="absolute inset-0" style={{ opacity: light }}>
+          {ITEMS.map((it, i) => (
+            <div
+              key={it.key}
+              className="absolute inset-0 transition-opacity duration-[1200ms] ease-out"
+              style={{ background: it.tint, opacity: active === i ? 1 : 0 }}
+            />
+          ))}
+          <div className="grain absolute inset-0" />
+        </motion.div>
+        {/* extra light where the panel hangs, like the top right of a desktop */}
+        <motion.div aria-hidden className="absolute inset-y-0 right-0 w-[60%]" style={{ opacity: light, background: "radial-gradient(70% 60% at 100% 0%, rgba(150,190,240,.14), transparent 70%)" }} />
 
-        <div className="relative mx-auto grid h-full max-w-[1240px] grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] items-center gap-16 px-10">
-          <div>
-            <Heading />
-            <ol className="mt-12 border-t border-white/10">
-              {ITEMS.map((it, i) => {
-                const on = i === active;
-                return (
-                  <li key={it.key} className="border-b border-white/10">
-                    <button
-                      type="button"
-                      onClick={() => jump(i)}
-                      aria-current={on ? "step" : undefined}
-                      className="flex w-full items-baseline gap-4 py-4 text-left transition-opacity duration-500"
-                      style={{ opacity: on ? 1 : 0.5 }}
-                    >
-                      <span className="w-6 font-mono text-[12px] text-white/70 tabular-nums">0{i + 1}</span>
-                      <span className="flex-1">
-                        <span className="block text-[19px] font-medium tracking-[-0.01em] text-white">{it.title}</span>
-                        <span
-                          className="grid transition-[grid-template-rows,opacity] duration-500"
-                          style={{ gridTemplateRows: on ? "1fr" : "0fr", opacity: on ? 1 : 0 }}
-                        >
-                          <span className="overflow-hidden">
-                            <span className="block max-w-[440px] pt-2 text-[15px] leading-[1.55] text-white/75">{it.body}</span>
+        <div className="relative h-full">
+          <div
+            className="absolute inset-y-0 left-0 flex items-center"
+            style={{ paddingLeft: "max(40px, calc((100% - 1240px) / 2 + 40px))", right: "calc(380px + clamp(80px, 9vw, 200px))" }}
+          >
+            <div className="w-full max-w-[540px]">
+              <Heading />
+              <ol className="mt-12 border-t border-white/10">
+                {ITEMS.map((it, i) => {
+                  const on = i === active;
+                  return (
+                    <li key={it.key} className="border-b border-white/10">
+                      <button
+                        type="button"
+                        onClick={() => jump(i)}
+                        aria-current={on ? "step" : undefined}
+                        className="flex w-full items-baseline gap-4 py-4 text-left transition-opacity duration-500"
+                        style={{ opacity: on ? 1 : 0.5 }}
+                      >
+                        <span className="w-6 font-mono text-[12px] text-white/70 tabular-nums">0{i + 1}</span>
+                        <span className="flex-1">
+                          <span className="block text-[19px] font-medium tracking-[-0.01em] text-white">{it.title}</span>
+                          <span
+                            className="grid transition-[grid-template-rows,opacity] duration-500"
+                            style={{ gridTemplateRows: on ? "1fr" : "0fr", opacity: on ? 1 : 0 }}
+                          >
+                            <span className="overflow-hidden">
+                              <span className="block max-w-[440px] pt-2 text-[15px] leading-[1.55] text-white/75">{it.body}</span>
+                            </span>
                           </span>
                         </span>
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
           </div>
 
-          {/* a small desktop: menu bar strip, and the panel on the right edge */}
-          <div className="relative h-[min(720px,calc(100vh-var(--menubar-h)-80px))] overflow-hidden rounded-[26px] border border-white/10 shadow-[0_40px_120px_-30px_rgba(0,0,0,.8)]">
-            {ITEMS.map((it, i) => (
-              <div
-                key={it.key}
-                aria-hidden
-                className="absolute inset-0 transition-opacity duration-[1200ms]"
-                style={{ background: it.tint.replace("at 75% 20%", "at 30% 10%"), opacity: active === i ? 1 : 0 }}
-              />
-            ))}
-            <div aria-hidden className="grain absolute inset-0" />
-            <div aria-hidden className="relative flex h-[26px] items-center justify-between border-b border-white/[.06] bg-black/20 px-4 text-[11.5px] font-medium text-white/85 backdrop-blur-md">
-              <span className="font-semibold">Margin</span>
-              <span className="rounded-[4px] bg-white/20 px-1.5 tabular-nums">Thu Dec 31&nbsp;&nbsp;9:41 AM</span>
-            </div>
-            <p aria-hidden className="absolute top-[52px] left-7 text-[30px] leading-[1.1] font-semibold tracking-[-0.025em]">
-              <span className="block text-white">Thursday</span>
-              <span className="block text-white/45">Dec 31</span>
-            </p>
-            <div className="absolute top-[26px] right-0 bottom-0 w-[360px]">
-              <PanelProvider>
-                <Panel focus={ITEMS[active].key} autoplay={ITEMS[active].key === "agent"} className="h-full" />
-              </PanelProvider>
-            </div>
+          {/* the panel itself, flush with the screen edge at real size, hanging from the menu bar */}
+          <div
+            className="absolute right-0 w-[380px] transition-opacity duration-300"
+            style={{ top: 6, bottom: 28, opacity: open ? 0 : 1 }}
+          >
+            <Panel focus={ITEMS[active].key} autoplay={ITEMS[active].key === "agent"} className="h-full" />
           </div>
         </div>
       </div>
@@ -184,9 +179,9 @@ function Stacked() {
               <p className="font-mono text-[12px] text-white/70">0{i + 1}</p>
               <h3 className="mt-1 text-[22px] font-medium tracking-[-0.015em]">{it.title}</h3>
               <p className="mt-2 text-[15.5px] leading-[1.55] text-white/75">{it.body}</p>
-              <div className="relative mt-6 overflow-hidden rounded-[24px] p-3 sm:p-6" style={{ background: it.tint }}>
+              <div className="panel relative mt-6 overflow-hidden rounded-[24px] px-4 py-3.5 sm:px-5 sm:py-4">
                 <div aria-hidden className="grain absolute inset-0" />
-                <div className="relative rounded-[18px] bg-[rgba(10,13,19,.6)] px-4 py-3.5">
+                <div className="relative">
                   <Part k={it.key} />
                 </div>
               </div>

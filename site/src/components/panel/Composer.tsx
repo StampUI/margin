@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { IArrowUp, IFolder, ILock, ProviderMark } from "./icons";
+import { AgentStatus } from "./AgentStatus";
 
 const FOLDERS = ["northwind-web", "halo-brand", "margin"];
 const ACCOUNTS = [
@@ -81,14 +82,8 @@ export function Composer({ autoplay = false }: { autoplay?: boolean }) {
                 {answer}
               </p>
             ) : (
-              <p className="flex items-center gap-2 text-[12.5px] text-[#d6d8dc]">
-                <span className="relative flex size-2">
-                  <span className="absolute inset-0 rounded-full bg-[#5BB98B]" style={{ animation: "hint-pulse 1.2s ease-out infinite" }} />
-                  <span className="relative size-2 rounded-full bg-[#5BB98B]" />
-                </span>
-                <motion.span key={status} initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ animation: "shimmer 1.6s ease-in-out infinite" }}>
-                  {status}
-                </motion.span>
+              <p className="text-[12.5px] text-[#d6d8dc]">
+                <AgentStatus status={status!} />
               </p>
             )}
           </motion.div>
