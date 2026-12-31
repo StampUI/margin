@@ -34,7 +34,7 @@ export function Hero() {
           <span className="text-white/65">See your day.</span>
         </h1>
         <p className="mt-6 max-w-[540px] text-[17px] leading-[1.5] text-pretty text-white/90 sm:text-[19px] lg:max-w-[500px] 3xl:mt-8 3xl:max-w-[640px] 3xl:text-[23px]">
-          Margin opens a glass panel from the menu bar clock with your tasks, calendar, AI quota and week. The big things stop slipping.
+          Margin for Mac opens a glass panel from the menu bar clock with your tasks, calendar, AI quota and week. The big things stop slipping.
         </p>
         <div className="mt-9 flex flex-col items-stretch gap-3 sm:flex-row sm:items-center 3xl:mt-11">
           <a

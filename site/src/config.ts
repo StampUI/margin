@@ -4,9 +4,9 @@
 export const site = {
   name: "Margin",
   url: "https://margin.stampui.com",
-  title: "Margin: click the clock, see your day",
+  title: "Margin: Mac menu bar app for calendar, tasks and AI quota",
   description:
-    "Margin is a free, open source Mac app. Click the menu bar clock and a glass panel opens with your tasks, calendar, AI quota and week.",
+    "Margin is a free, open source Mac app. Click the menu bar clock to see your calendar, tasks, Claude Code and Codex quota, and your week in one panel.",
   repo: "https://github.com/StampUI/margin",
   license: "https://github.com/StampUI/margin/blob/main/LICENSE",
   docs: "https://github.com/StampUI/margin#readme",

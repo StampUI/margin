@@ -6,7 +6,7 @@
 
 **Click the clock. See your day.**
 
-[Install](#install) · [Quick add](#quick-add) · [How it works](docs/how-it-works.md) · [Privacy](PRIVACY.md) · [Changelog](CHANGELOG.md)
+[Install](#install) · [Quick add](#quick-add) · [How it works](docs/how-it-works.md) · [Privacy](PRIVACY.md) · [Compare](https://margin.stampui.com/compare) · [Changelog](CHANGELOG.md)
 
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue) ![macOS 14+](https://img.shields.io/badge/macOS-14%2B-lightgrey)
 
@@ -14,7 +14,9 @@
 
 <img src=".github/assets/hero.jpg" alt="Margin panel open on the right edge of the screen">
 
-Clicking the menu bar clock normally opens Notification Center. Margin opens a glass side panel on the right edge instead. Hover-to-open is an option. Shift-click still opens Notification Center.
+**Margin for Mac is a free, open source menu bar app. Click the clock and a side panel opens with your tasks, today's calendar, what is left of your Claude Code and Codex limits, and your week.** It is for people who work on a Mac all day, above all with coding agents. A menu bar calendar shows events and a quota meter shows limits; Margin puts both next to a task list that brings forgotten tasks back. There is no account, no server and no analytics. It needs macOS 14 or later, and today you [build it from source](#install) with three commands.
+
+Clicking the menu bar clock normally opens Notification Center. Margin opens its panel on the right edge instead. Hover-to-open is an option. Shift-click still opens Notification Center.
 
 > First version, not released yet. Not notarized yet.
 
@@ -63,6 +65,8 @@ There is no Developer ID certificate yet, so the app is ad hoc signed and not no
 - macOS ties the Accessibility grant to the signature. After each ad hoc rebuild, grant it again: remove Margin from the Accessibility list in System Settings and add it back.
 
 Signed and notarized downloads, and a Homebrew cask, come once there is a Developer ID.
+
+To remove Margin, see [Help](https://margin.stampui.com/help#how-do-i-remove-margin).
 
 ## Quick add
 

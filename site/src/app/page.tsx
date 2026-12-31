@@ -8,6 +8,8 @@ import { Private } from "@/components/Private";
 import { Install } from "@/components/Install";
 import { Finale } from "@/components/Finale";
 import { Waiting } from "@/components/Waiting";
+import { JsonLd } from "@/components/JsonLd";
+import { appSchema } from "@/lib/schema";
 
 export default function Home() {
   return (
@@ -15,6 +17,7 @@ export default function Home() {
       <a href="#main" className="skip">
         Skip to content
       </a>
+      <JsonLd data={appSchema} />
       <MenuBar />
       <main id="main" tabIndex={-1} className="outline-none">
         <Hero />

@@ -1,0 +1,89 @@
+import { site } from "@/config";
+import { text, type Doc } from "./pages";
+import { macos } from "./project";
+
+const APP = `${site.url}/#app`;
+const MAKER = { "@type": "Organization", "@id": `${site.stampui}/#organization`, name: "StampUI", url: site.stampui };
+
+/** Only facts. No rating and no review count: there are none. */
+export const appSchema = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "@id": APP,
+      name: site.name,
+      alternateName: "Margin for Mac",
+      description: site.description,
+      url: site.url,
+      image: `${site.url}/og.jpg`,
+      applicationCategory: "UtilitiesApplication",
+      operatingSystem: `macOS ${macos} or later`,
+      isAccessibleForFree: true,
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+      license: site.license,
+      sameAs: site.repo,
+      softwareHelp: { "@type": "WebPage", url: `${site.url}/help` },
+      featureList: [
+        "Opens from the menu bar clock",
+        "Tasks with steps and due dates",
+        "Apple Calendar events and due Apple Reminders",
+        "Claude Code, Codex and Antigravity quota",
+        "End of day summary",
+        "Blurs during calls",
+      ],
+      publisher: MAKER,
+    },
+    { "@type": "WebSite", "@id": `${site.url}/#site`, name: "Margin for Mac", url: site.url, inLanguage: "en", publisher: MAKER, about: { "@id": APP } },
+  ],
+};
+
+export function docSchema(d: Doc) {
+  const url = `${site.url}/${d.slug}`;
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": d.faq ? "FAQPage" : "WebPage",
+        "@id": url,
+        url,
+        name: d.title,
+        description: d.description,
+        inLanguage: "en",
+        dateModified: d.updated,
+        isPartOf: { "@id": `${site.url}/#site` },
+        about: { "@id": APP },
+        ...(d.faq ? { mainEntity: questions(text(d.slug)) } : {}),
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: site.name, item: site.url },
+          { "@type": "ListItem", position: 2, name: d.heading, item: url },
+        ],
+      },
+    ],
+  };
+}
+
+/** Each "### question" and the text under it, as shown on the page. */
+function questions(md: string) {
+  return md
+    .split(/^#{2,3} /m)
+    .filter((part) => part.split("\n")[0].endsWith("?"))
+    .map((part) => {
+      const [name, ...rest] = part.split("\n");
+      return { "@type": "Question", name, acceptedAnswer: { "@type": "Answer", text: plain(rest.join("\n")) } };
+    });
+}
+
+const plain = (md: string) =>
+  md
+    .replace(/^```.*$/gm, "")
+    .replace(/^\|[ :|-]+\|$/gm, "")
+    .replace(/^\| (.*) \|$/gm, (_, row: string) => row.split(" | ").join(", "))
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/\*\*|`/g, "")
+    .replace(/\n{2,}/g, "\n")
+    .trim();
+
