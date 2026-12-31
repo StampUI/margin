@@ -19,8 +19,8 @@ export function docMetadata(slug: string): Metadata {
   };
 }
 
-/** A page to read: one column, the same head and foot as the wallpapers page. `children` take the place of the text. */
-export function DocPage({ slug, wide = false, children }: { slug: string; wide?: boolean; children?: React.ReactNode }) {
+/** A page to read: one column, the same head and foot as the wallpapers page. `children` take the place of all of it, heading too. */
+export function DocPage({ slug, children }: { slug: string; children?: React.ReactNode }) {
   const d = doc(slug);
   return (
     <div className="min-h-svh overflow-x-clip bg-ink">
@@ -36,10 +36,14 @@ export function DocPage({ slug, wide = false, children }: { slug: string; wide?:
           GitHub
         </a>
       </header>
-      <main id="main" tabIndex={-1} className={`mx-auto px-5 pt-[9vh] pb-16 outline-none sm:px-10 ${wide ? "max-w-[1240px]" : "max-w-[760px]"}`}>
-        <h1 className="text-[34px] leading-[1.1] font-semibold tracking-[-0.03em] text-balance sm:text-[44px]">{d.heading}</h1>
-        <p className="mt-4 text-[17px] leading-[1.6] text-pretty text-white/65">{d.lead}</p>
-        {children ?? <Prose md={text(slug)} />}
+      <main id="main" tabIndex={-1} className={`mx-auto px-5 pb-16 outline-none sm:px-10 ${children ? "max-w-[1240px] pt-[6vh]" : "max-w-[760px] pt-[9vh]"}`}>
+        {children ?? (
+          <>
+            <h1 className="text-[34px] leading-[1.1] font-semibold tracking-[-0.03em] text-balance sm:text-[44px]">{d.heading}</h1>
+            <p className="mt-4 text-[17px] leading-[1.6] text-pretty text-white/65">{d.lead}</p>
+            <Prose md={text(slug)} />
+          </>
+        )}
       </main>
       <Footer />
     </div>

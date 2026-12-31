@@ -1,68 +1,89 @@
-import { GROUPS, needsText, PERMISSIONS, PHRASES, type Group } from "@/lib/features";
-import { ParkPiece, Piece, ShortcutList } from "./FeaturePieces";
-import { inline } from "./Prose";
+import Link from "next/link";
+import { DAILY, GROUPS, OPEN, PERMISSIONS, PHRASES, SMALL, type Moment } from "@/lib/features";
+import { Scene, ShortcutList } from "./FeaturePieces";
+import { Caps, KeyLight } from "./Keys";
+import { IChevron } from "./panel/icons";
 
-const JUMP = [...GROUPS.map((g) => [g.id, g.title]), ["permissions", "Permissions"], ["shortcuts", "Shortcuts"], ["phrases", "Quick add phrases"]];
+/** Where the picture stands. The others have it in the middle, under the words. */
+const SIDE: Record<string, "left" | "right"> = { capture: "right", remember: "left", agents: "right", privacy: "left" };
 
-/** Groups with a live piece beside them, drawn in FeaturePieces.tsx. */
-const LIVE = ["capture", "today", "agents", "privacy", "focus"];
-
-/** Every feature by the moment it helps, then all the keys. The words come from lib/features.ts. */
+/** One thing per screen, shown and hardly told. What is left goes into a short list, eight keys and three folds. */
 export function Features() {
   return (
     <div className="features">
-      <nav aria-label="On this page">
-        {JUMP.map(([id, title]) => <a key={id} href={`#${id}`}>{title}</a>)}
-      </nav>
-      {GROUPS.map((g) => <Section key={g.id} group={g} />)}
-      <section id="permissions" aria-labelledby="permissions-title">
-        <h2 id="permissions-title">Permissions</h2>
-        <p className="feature-note">None is needed to start. macOS asks for each one on its own.</p>
-        <dl className="feature-list">
-          {Object.entries(PERMISSIONS).map(([name, why]) => (
-            <div key={name}><dt>{name}</dt><dd>{why[0].toUpperCase() + why.slice(1)}.</dd></div>
-          ))}
-        </dl>
-      </section>
-      <section id="shortcuts" aria-labelledby="shortcuts-title">
-        <h2 id="shortcuts-title">Shortcuts</h2>
-        <p className="feature-note"><span className="with-keys">Press one, and it lights up here. </span>The keys that open the panel and the keys that park text can be changed or turned off in settings.</p>
-        <ShortcutList />
-      </section>
-      <section id="phrases" aria-labelledby="phrases-title">
-        <h2 id="phrases-title">Quick add phrases</h2>
-        <p className="feature-note">Type them in the task field, or in the Reminders list on your phone. The day goes at the end of the line.</p>
-        <dl className="keylist phrases">
-          {PHRASES.map((p) => (
-            <div key={p.get}>
-              <dt>{p.type.map((t) => <code key={t}>{t}</code>)}</dt>
-              <dd>{p.get}</dd>
+      <Shown id="open" moment={OPEN} first />
+      {GROUPS.map((g) => g.moment && <Shown key={g.id} id={g.id} moment={g.moment} />)}
+
+      <section aria-labelledby="small-title" className="features-more">
+        <h2 id="small-title">Small things, too</h2>
+        <dl className="features-small">
+          {SMALL.map((s) => (
+            <div key={s.name} id={s.id}>
+              <dt>{s.href ? <Link href={s.href}>{s.name}</Link> : s.name}</dt>
+              <dd>{s.text}</dd>
             </div>
           ))}
         </dl>
       </section>
+
+      <KeyLight>
+        <section id="shortcuts" aria-labelledby="shortcuts-title" className="features-more">
+          <h2 id="shortcuts-title">Keys for every day</h2>
+          <div className="daily">
+            <ul>
+              {DAILY.map((s) => <li key={s.daily}><Caps keys={s.keys[0]} /><span>{s.daily}</span></li>)}
+            </ul>
+          </div>
+        </section>
+        <div className="folds">
+          <Fold title="All shortcuts" id="all-shortcuts">
+            <p className="fold-note">The keys that open the panel and the keys that park text can be changed or turned off in settings.</p>
+            <ShortcutList />
+          </Fold>
+          <Fold title="What you can type" id="phrases">
+            <p className="fold-note">In the task field, or in the Reminders list on your phone. The day goes at the end of the line.</p>
+            <dl className="keylist phrases">
+              {PHRASES.map((p) => (
+                <div key={p.get}>
+                  <dt>{p.type.map((t) => <code key={t}>{t}</code>)}</dt>
+                  <dd>{p.get}</dd>
+                </div>
+              ))}
+            </dl>
+          </Fold>
+          <Fold title="What macOS will ask for" id="permissions">
+            <p className="fold-note">None is needed to start. macOS asks for each one on its own.</p>
+            <dl className="keylist permissions">
+              {Object.entries(PERMISSIONS).map(([name, why]) => (
+                <div key={name}><dt>{name}</dt><dd>{why[0].toUpperCase() + why.slice(1)}</dd></div>
+              ))}
+            </dl>
+          </Fold>
+        </div>
+      </KeyLight>
     </div>
   );
 }
 
-function Section({ group: g }: { group: Group }) {
-  const piece = LIVE.includes(g.id);
+function Shown({ id, moment, first }: { id: string; moment: Moment; first?: boolean }) {
+  const Title = first ? "h1" : "h2";
   return (
-    <section id={g.id} aria-labelledby={`${g.id}-title`} data-piece={piece || undefined}>
-      <h2 id={`${g.id}-title`}>{g.title}</h2>
-      {g.id === "park" && <div className="mt-8 mb-14"><ParkPiece /></div>}
-      <dl className="feature-list">
-        {g.features.map((f) => (
-          <div key={f.name}>
-            <dt>{f.name}</dt>
-            <dd>
-              {inline(f.text)}
-              {f.needs && <small>{needsText(f.needs)}</small>}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      {piece && <div className="feature-piece"><Piece id={g.id} /></div>}
+    <section id={id} aria-labelledby={`${id}-title`} className="moment" data-side={SIDE[id]} data-first={first || undefined}>
+      <div className="moment-words">
+        <Title id={`${id}-title`}>{moment.title}</Title>
+        <p>{moment.line}</p>
+      </div>
+      <Scene id={id} />
     </section>
+  );
+}
+
+/** The id sits inside, so a link to it opens the fold. */
+function Fold({ title, id, children }: { title: string; id: string; children: React.ReactNode }) {
+  return (
+    <details>
+      <summary>{title}<IChevron size={16} /></summary>
+      <div id={id} className="fold-body">{children}</div>
+    </details>
   );
 }

@@ -1,5 +1,6 @@
 /**
  * Every feature, shortcut and quick add phrase, once. The home page, /features, llms-full.txt and the schema all read from here.
+ * /features shows only the few words in `moment` and `small`. The full texts go to llms-full.txt and the schema.
  * Say only what the code in ../Sources does. When the app changes, change it here and set `updated` in pages.ts.
  */
 
@@ -10,54 +11,66 @@ export type Feature = {
   text: string;
   /** What macOS asks for. Left out when it needs nothing. */
   needs?: Permission[];
+  /** In the short list on /features: a name and at most six words. */
+  small?: { name: string; text: string; id?: string; href?: string };
 };
-export type Group = { id: string; title: string; features: Feature[] };
+/** One picture on /features: a title of 2 to 5 words and one sentence of at most 12. */
+export type Moment = { title: string; line: string };
+export type Group = { id: string; title: string; moment?: Moment; features: Feature[] };
+
+/** The top of /features, over the picture of the clock. */
+export const OPEN: Moment = { title: "Margin opens from the clock", line: "One click shows your tasks, meetings and AI limits." };
 
 export const GROUPS: Group[] = [
   {
     id: "capture",
     title: "Open it, add a task",
+    moment: { title: "One line becomes a task", line: "Write the day at the end. Margin sets it." },
     features: [
       { name: "Click the clock", text: "The panel opens on the right edge of the screen. Shift-click still opens Notification Center.", needs: ["Accessibility"] },
       { name: "Or do not click", text: "Press Option+Shift+Space, click Margin's own menu bar icon, or turn on hover in settings." },
       { name: "Quick add", text: "One line becomes a task with steps and a day. With the panel open, just start typing." },
       { name: "Steps", text: "A big task stays one line. Its steps open below it, and the ring fills as you tick them." },
-      { name: "Undo", text: "Ticked the wrong one? Cmd+Z takes back the last change to your tasks." },
+      { name: "Undo", text: "Ticked the wrong one? Cmd+Z takes back the last change to your tasks.", small: { name: "Undo", text: "Cmd Z takes it back." } },
     ],
   },
   {
     id: "remember",
     title: "Not forgetting",
+    moment: { title: "Forgotten tasks come back", line: "After 7 quiet days, an old task moves up again." },
     features: [
       { name: "Forgotten tasks come back", text: "What is late or due today comes first. Below it, one task you have not touched for 7 days returns with its age. Forgotten tasks take turns, three days each." },
       { name: "Big tasks rise early", text: "A task moves up when it has a step for every working day that is left, not on the last evening." },
-      { name: "Waiting for someone", text: "Type `waiting Ada: logo feedback friday`. The task leaves the list, and on Friday it asks you to follow up." },
+      { name: "Waiting for someone", text: "Type `waiting Ada: logo feedback friday`. The task leaves the list, and on Friday it asks you to follow up.", small: { name: "Waiting for someone", text: "Reminds you to follow up." } },
     ],
   },
   {
     id: "today",
     title: "Today and meetings",
+    moment: { title: "Your day, your next call", line: "Join Zoom, Meet, Teams or Webex with one click." },
     features: [
       { name: "The day in one sentence", text: "The first line says how many meetings and tasks are left, and what starts within the hour." },
       { name: "Today", text: "Events from Apple Calendar and reminders that are due. When today is over, you see tomorrow.", needs: ["Calendars", "Reminders"] },
       { name: "Join", text: "Open the next Zoom, Meet, Teams or Webex call from its row, or with Cmd+J.", needs: ["Calendars"] },
       { name: "Meeting ring", text: "In the 15 minutes before a meeting, a thin ring fills around the menu bar icon. It closes in green when the meeting starts.", needs: ["Calendars"] },
-      { name: "Day close", text: "From 17:00, with no meetings left, the first line says what you got done. One click moves the rest to tomorrow. [More on this](/end-of-day)" },
+      { name: "Day close", text: "From 17:00, with no meetings left, the first line says what you got done. One click moves the rest to tomorrow. [More on this](/end-of-day)", small: { name: "Day close", text: "One click moves leftovers to tomorrow.", href: "/end-of-day" } },
     ],
   },
   {
     id: "agents",
     title: "AI accounts and agents",
+    moment: { title: "Your AI at a glance", line: "See what is left, and which agent needs an answer." },
     features: [
       { name: "What is left", text: "Every signed-in Claude Code account, Codex and Antigravity, with quota left and reset time. Margin asks each maker's own tool and never reads a token. [How it works](/ai-quota)" },
       { name: "Before you run out", text: "If a limit will end early at your pace, the row says when. A brighter tick shows where an even pace would be." },
       { name: "Agents waiting for you", text: "When a Claude Code session in any app stops to ask, its folder shows at the top and the menu bar icon turns orange. Click it to go there." },
-      { name: "Small jobs", text: "Pick a folder, an account and what the agent may do, and type the job. Claude Code or Codex runs it, and you see the answer in the panel. If the panel is closed, a banner tells you.", needs: ["Notifications"] },
+      { name: "Small jobs", text: "Pick a folder, an account and what the agent may do, and type the job. Claude Code or Codex runs it, and you see the answer in the panel. If the panel is closed, a banner tells you.", needs: ["Notifications"], small: { name: "Small jobs", text: "Hand one to Claude or Codex." } },
     ],
   },
   {
     id: "park",
     title: "Parking text",
+    moment: { title: "Park what you are typing", line: "Three keys put it aside. The same three bring it back." },
     features: [
       { name: "Put it aside", text: "Option+Shift+X takes what you are typing out of the field and keeps it in Margin. In an empty field, the same keys put it back.", needs: ["Accessibility"] },
       { name: "Or from the panel", text: "Click parked text to put it back where the cursor is. Right-click it to copy it or make it a task." },
@@ -67,6 +80,7 @@ export const GROUPS: Group[] = [
   {
     id: "privacy",
     title: "Privacy",
+    moment: { title: "Private while you share", line: "On a call, Margin blurs by itself. Or press Cmd B." },
     features: [
       { name: "Blur", text: "Sharing your screen? The eye at the top blurs everything, the eye on a section blurs that section, and a right-click blurs one row." },
       { name: "Blur during calls", text: "When a call app or a browser uses the microphone, the panel blurs by itself until the call ends. It needs macOS 14.2 and no permission." },
@@ -77,8 +91,8 @@ export const GROUPS: Group[] = [
     id: "focus",
     title: "Focus and activity",
     features: [
-      { name: "Focus timer", text: "Right-click a task, or press F on it, for 25 minutes on one thing. Settings has 15 to 90. A banner tells you when it is over.", needs: ["Notifications"] },
-      { name: "Your week", text: "Seven days by 24 hours. Apps shows the time you spent in each app, and you can turn it off. Agents shows Claude Code and Codex steps." },
+      { name: "Focus timer", text: "Right-click a task, or press F on it, for 25 minutes on one thing. Settings has 15 to 90. A banner tells you when it is over.", needs: ["Notifications"], small: { name: "Focus timer", text: "25 minutes on one task.", id: "focus" } },
+      { name: "Your week", text: "Seven days by 24 hours. Apps shows the time you spent in each app, and you can turn it off. Agents shows Claude Code and Codex steps.", small: { name: "Your week", text: "See where your hours went." } },
       { name: "The first week", text: "Until Margin has a week of its own, the hours before it come from your Mac's record of when the display was on." },
     ],
   },
@@ -86,7 +100,7 @@ export const GROUPS: Group[] = [
     id: "iphone",
     title: "On your iPhone",
     features: [
-      { name: "Through Apple Reminders", text: "Turn on the sync, and your tasks also live in a Reminders list named Margin. iCloud carries it to the phone.", needs: ["Reminders"] },
+      { name: "Through Apple Reminders", text: "Turn on the sync, and your tasks also live in a Reminders list named Margin. iCloud carries it to the phone.", needs: ["Reminders"], small: { name: "On your iPhone", text: "Through Apple Reminders.", id: "iphone" } },
       { name: "Add and tick off", text: "Add a task with Siri, or tick one off on the way. The quick add line works there too." },
       { name: "What stays on the Mac", text: "Steps do, because Apple gives apps no access to them. There is no iPhone app." },
     ],
@@ -96,11 +110,13 @@ export const GROUPS: Group[] = [
     title: "Appearance",
     features: [
       { name: "Light", text: "The glass is lit from inside and follows the time of day. Settings has a slider for the glass and one for the light." },
-      { name: "Light or dark", text: "The panel follows your Mac, or keeps the one you pick." },
+      { name: "Light or dark", text: "The panel follows your Mac, or keeps the one you pick.", small: { name: "Light or dark", text: "Follows your Mac.", id: "look" } },
       { name: "Your order", text: "Hide the sections you do not use, and move the others up or down." },
     ],
   },
 ];
+
+export const SMALL = GROUPS.flatMap((g) => g.features.flatMap((f) => f.small ?? []));
 
 /** What each permission is for. None is needed to start. */
 export const PERMISSIONS: Record<Permission, string> = {

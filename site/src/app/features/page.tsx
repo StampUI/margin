@@ -5,7 +5,7 @@ export const metadata = docMetadata("features");
 
 export default function Page() {
   return (
-    <DocPage slug="features" wide>
+    <DocPage slug="features">
       <Features />
     </DocPage>
   );

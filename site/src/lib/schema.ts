@@ -1,4 +1,5 @@
 import { site } from "@/config";
+import { GROUPS } from "./features";
 import { text, type Doc } from "./pages";
 import { macos } from "./project";
 
@@ -55,6 +56,7 @@ export function docSchema(d: Doc) {
         isPartOf: { "@id": `${site.url}/#site` },
         about: { "@id": APP },
         ...(d.faq ? { mainEntity: questions(text(d.slug)) } : {}),
+        ...(d.slug === "features" ? { mainEntity: features() } : {}),
       },
       {
         "@type": "BreadcrumbList",
@@ -66,6 +68,12 @@ export function docSchema(d: Doc) {
     ],
   };
 }
+
+/** Every feature in full, because the page itself shows pictures and few words. */
+const features = () => ({
+  "@type": "ItemList",
+  itemListElement: GROUPS.flatMap((g) => g.features).map((f, i) => ({ "@type": "ListItem", position: i + 1, name: f.name, description: plain(f.text) })),
+});
 
 /** Each "### question" and the text under it, as shown on the page. */
 function questions(md: string) {
