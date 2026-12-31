@@ -59,18 +59,25 @@ function pose(s: Sheet, v: number, stage: { w: number; h: number; phone: boolean
   const depth = EYE / (EYE + slot * GAP);
   const big = stage.phone ? BIG_PHONE : BIG, end = (EYE + front * GAP) / EYE;
   const size = s.halo ? Math.min(1, (depth * (1 + (big * end - 1) * rise)) / big) : depth * (1 - 0.1 * part);
-  const eyeY = stage.h * (stage.phone ? 0.28 : 0.24), y = eyeY + stage.h * (stage.phone ? 0.34 : 0.4) * depth * (s.halo ? 1 - 0.06 * rise : 1);
+  const eyeY = stage.h * (stage.phone ? 0.28 : 0.24);
+  // A new sheet comes up from below the edge, solid all the way, so two texts never share a place.
+  const below = slot < 0 && !s.halo ? -slot * stage.h * 0.62 : 0;
+  const y = eyeY + stage.h * (stage.phone ? 0.34 : 0.4) * depth * (s.halo ? 1 - (stage.phone ? -0.16 : 0.09) * rise : 1) + below - (s.halo ? 1 - rise : 1) * clamp01(slot / 3) * 0.066 * stage.h * (stage.phone ? 0 : 1);
   const x = side * part * stage.w * (stage.phone ? 0.62 : 0.4);
-  let opacity = slot < 0 && !s.halo ? clamp01(1 + slot) : Math.exp(-Math.max(0, slot) * 0.36);
+  let opacity = slot <= -0.999 && !s.halo ? 0 : Math.exp(-Math.max(0, slot) * 0.36);
   if (s.halo) opacity += (1 - opacity) * lit;
-  opacity *= 1 - part * 0.86;
-  return { x, y, size, turn: side * part * 7, opacity, order: Math.round(400 - slot * 30), lit, rise, spill: s.halo ? 0 : lit * Math.max(0, 1 - Math.abs(slot - halo) / 2.2) };
+  opacity *= (1 - part) ** 2 * (s.halo ? 1 : 1 - (slot > halo ? rise : 0));
+  // Steps show on the front sheet only; one that gets covered loses them before the next one arrives.
+  const steps = Math.max(1 - clamp01((slot - 0.25) / 0.4), s.halo ? clamp01((rise - 0.6) / 0.3) : 0);
+  // A sheet that swings aside goes blank first, so nothing is written over the one that comes back.
+  const text = 1 - clamp01(part * 7);
+  return { x, y, size, text, steps: steps * text, turn: side * part * 7, opacity, order: Math.round(400 - slot * 30), lit, rise, spill: s.halo ? 0 : lit * Math.max(0, 1 - Math.abs(slot - halo) / 2.2) };
 }
 
 export function Resurface() {
   const reduce = useReduced();
   return (
-    <section id="resurfacing" aria-labelledby="resurfacing-title" className="relative scroll-mt-[var(--menubar-h)] bg-ink">
+    <section id="resurfacing" aria-labelledby="resurfacing-title" className="relative scroll-mt-0 bg-ink">
       <h2 id="resurfacing-title" className="sr-only">
         You forget it. Margin does not. A task you have not touched for 7 days or more comes back to the top.
       </h2>
@@ -100,6 +107,8 @@ function useSheets() {
       e.style.visibility = p.opacity < 0.01 ? "hidden" : "visible";
       e.style.zIndex = String(p.order);
       e.style.setProperty("--lit", (s.halo ? p.lit : p.spill).toFixed(3));
+      e.style.setProperty("--text", p.text.toFixed(3));
+      e.style.setProperty("--steps", p.steps.toFixed(3));
       if (s.halo) e.style.setProperty("--rise", p.rise.toFixed(3));
     });
   }, []);
@@ -145,15 +154,17 @@ function Pinned() {
   const second = useTransform(p, [SWAP, SWAP + 0.04], [0, 1]);
   const firstY = useTransform(p, [SWAP - 0.03, SWAP], [0, -18]);
   const secondY = useTransform(p, [SWAP, SWAP + 0.05], [18, 0]);
+  // The line comes down to the card, so both end in the middle of the screen.
+  const down = useTransform(p, [...RISE], ["0svh", "10svh"]);
   return (
     <div ref={ref} className="relative h-[190vh] md:h-[200vh]">
       <div ref={stage} className="sticky top-0 h-svh overflow-hidden">
         <Fog warm={rise} />
         {list}
-        <div aria-hidden className="tunnel-words">
+        <motion.div aria-hidden className="tunnel-words" style={{ y: down }}>
           <motion.p className={`absolute inset-x-0 text-white/90 ${TYPE}`} style={{ opacity: first, y: firstY }}>You forget it.</motion.p>
           <motion.p className={`absolute inset-x-0 text-white ${TYPE}`} style={{ opacity: second, y: secondY }}>Margin does not.</motion.p>
-        </div>
+        </motion.div>
       </div>
     </div>
   );

@@ -4,14 +4,14 @@ import { useEffect, useRef, useState } from "react";
 import { useReduced } from "@/lib/useReduced";
 
 /** Glass keys in the dark, one per running agent. Only the one that waits for you gives light, and every rim near it catches some. */
-const KEYS: { icon: string; name?: string; reason?: string }[] = [
-  { icon: "M5 7l3.4 3L5 13M10.5 13.5H15" },
+const KEYS: { icon: string; name: string; reason: string }[] = [
+  { icon: "M5 7l3.4 3L5 13M10.5 13.5H15", name: "dotfiles", reason: "needs permission" },
   { icon: "M7.4 6L3.8 10l3.6 4M12.6 6l3.6 4-3.6 4", name: "northwind-web", reason: "needs your answer" },
-  { icon: "M3 6.4c0-.8.6-1.4 1.4-1.4h3.4l1.7 1.8h6.1c.8 0 1.4.6 1.4 1.4v5.6c0 .8-.6 1.4-1.4 1.4H4.4c-.8 0-1.4-.6-1.4-1.4z" },
+  { icon: "M3 6.4c0-.8.6-1.4 1.4-1.4h3.4l1.7 1.8h6.1c.8 0 1.4.6 1.4 1.4v5.6c0 .8-.6 1.4-1.4 1.4H4.4c-.8 0-1.4-.6-1.4-1.4z", name: "halo-brand", reason: "needs your answer" },
   { icon: "M5 7l3.4 3L5 13M10.5 13.5H15", name: "halo-shop", reason: "needs permission" },
-  { icon: "M6.5 5.5a1.7 1.7 0 1 0 0 .01M6.5 7.2v5.6M6.5 14.5a1.7 1.7 0 1 0 0 .01M13.5 7.2a1.7 1.7 0 1 0 0-.01M13.5 7.2c0 3-3.4 3.2-6.6 4.4" },
+  { icon: "M6.5 5.5a1.7 1.7 0 1 0 0 .01M6.5 7.2v5.6M6.5 14.5a1.7 1.7 0 1 0 0 .01M13.5 7.2a1.7 1.7 0 1 0 0-.01M13.5 7.2c0 3-3.4 3.2-6.6 4.4", name: "margin", reason: "needs your answer" },
   { icon: "M4 5.2h12v9.6H4zM4 8.2h12M6 6.7h.01M8 6.7h.01", name: "brand-kit", reason: "needs permission" },
-  { icon: "M7.4 6L3.8 10l3.6 4M12.6 6l3.6 4-3.6 4" },
+  { icon: "M7.4 6L3.8 10l3.6 4M12.6 6l3.6 4-3.6 4", name: "cart-api", reason: "needs permission" },
 ];
 const ORDER = [3, 1, 5];
 /** One agent asks, gets its click, and the next one asks. */
@@ -21,7 +21,9 @@ export function Waiting() {
   const reduce = useReduced();
   const ref = useRef<HTMLElement>(null);
   const [turn, setTurn] = useState(0);
-  const [phase, setPhase] = useState<"lit" | "press" | "off">("off");
+  /** The key under the pointer answers at once and holds the light. */
+  const [over, setOver] = useState<number | null>(null);
+  const [phase, setPhase] = useState<"lit" | "press" | "off">("lit");
 
   useEffect(() => {
     if (reduce) {
@@ -56,17 +58,17 @@ export function Waiting() {
     };
   }, [reduce]);
 
-  const lit = ORDER[turn];
-  const on = phase !== "off";
+  const lit = over ?? ORDER[turn];
+  const on = over !== null || phase !== "off";
   const key = KEYS[lit];
 
   return (
-    <section ref={ref} id="waiting" aria-labelledby="waiting-title" className="relative scroll-mt-[var(--menubar-h)] overflow-hidden bg-ink py-28 sm:py-40">
-      <div className="keys" data-on={on} style={{ "--lit": lit } as React.CSSProperties} aria-hidden>
-        <div className="keys-row">
+    <section ref={ref} id="waiting" aria-labelledby="waiting-title" className="relative scroll-mt-0 flex min-h-svh flex-col justify-center overflow-hidden bg-ink pt-[calc(var(--menubar-h)+24px)] pb-10">
+      <div className="keys" data-on={on} data-over={over !== null} style={{ "--lit": lit } as React.CSSProperties} aria-hidden>
+        <div className="keys-row" onPointerLeave={() => setOver(null)}>
         <div className="keys-bloom" />
         {KEYS.map((k, i) => (
-          <div key={i} className="key" data-lit={i === lit} data-press={i === lit && phase === "press"} style={{ "--i": i, "--icon": icon(k.icon) } as React.CSSProperties}>
+          <div key={i} className="key" onPointerEnter={(e) => e.pointerType === "mouse" && setOver(i)} data-lit={i === lit} data-press={over === null && i === lit && phase === "press"} style={{ "--i": i, "--icon": icon(k.icon) } as React.CSSProperties}>
             <span className="key-face" />
             <span className="key-rim" />
             <span className="key-icon" />
@@ -80,12 +82,12 @@ export function Waiting() {
         </svg>
         </div>
       </div>
-      <div className="relative mx-auto mt-16 max-w-[760px] px-5 text-center sm:mt-20">
+      <div className="relative mx-auto mt-14 max-w-[760px] px-5 text-center">
         <h2 id="waiting-title" className="text-balance text-[34px] leading-[1.08] font-semibold tracking-[-0.03em] sm:text-[52px]">
           Many agents. <span className="text-white/55">The one that needs you lights up.</span>
         </h2>
         <p className="mx-auto mt-5 max-w-[470px] text-balance text-[16px] leading-[1.6] text-white/70">
-          When a Claude Code session stops to ask, in any app, Margin shows it. One click takes you there.
+          When Claude Code stops to ask, one click takes you there.
         </p>
       </div>
     </section>

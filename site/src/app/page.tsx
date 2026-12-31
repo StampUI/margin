@@ -9,6 +9,10 @@ import { Install } from "@/components/Install";
 import { Finale } from "@/components/Finale";
 import { Waiting } from "@/components/Waiting";
 import { Park } from "@/components/Park";
+import { QuickAdd } from "@/components/QuickAdd";
+import { NextCall } from "@/components/NextCall";
+import { Quota } from "@/components/Quota";
+import { DayClose } from "@/components/DayClose";
 import { JsonLd } from "@/components/JsonLd";
 import { appSchema } from "@/lib/schema";
 
@@ -24,10 +28,14 @@ export default function Home() {
         <Hero />
         <Gather />
         <Story />
+        <QuickAdd />
         <Resurface />
+        <NextCall />
         <Waiting />
+        <Quota />
         <Park />
         <Private />
+        <DayClose />
         <Install />
       </main>
       <Finale />

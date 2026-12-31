@@ -177,7 +177,7 @@ export function ParkScene() {
     g.style.fontSize = type.fontSize;
     g.style.lineHeight = type.lineHeight;
     // From the lines in the field to the one line in the row, and the other way round.
-    const line = parseFloat(type.lineHeight), k = 13 / size, w = g.clientWidth, h = Math.max(line, g.clientHeight);
+    const line = parseFloat(type.lineHeight), k = parseFloat(getComputedStyle(to).fontSize) / size, w = g.clientWidth, h = Math.max(line, g.clientHeight);
     const room = Math.max(0, w - (b.width - 110) / k);
     const low = { transform: `translate3d(${a.left - o.left + parseFloat(type.paddingLeft)}px, ${a.top - o.top + parseFloat(type.paddingTop)}px, 0) scale(1)`, clipPath: "inset(0 0 0 0)" };
     const high = { transform: `translate3d(${b.left - o.left + 36}px, ${b.top - o.top + 19 - (line * k) / 2}px, 0) scale(${k.toFixed(3)})`, clipPath: `inset(0 ${room}px ${h - line}px 0)` };
@@ -256,7 +256,7 @@ export function ParkScene() {
               </AnimatePresence>
             </div>
             <p className="mb-1 px-2 text-[11.5px] font-medium text-white/65">Tasks</p>
-            <div className="px-2"><Tasks limit={5} /></div>
+            <div className="park-tasks px-2"><Tasks limit={5} /></div>
           </div>
         </div>
 

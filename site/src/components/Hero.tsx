@@ -26,6 +26,7 @@ export function Hero() {
       <div aria-hidden className="absolute inset-0 -z-10" style={{ background: sceneFallback }} />
       <Shader className="absolute inset-0 -z-10" />
       <div aria-hidden className="grain grain-strong absolute inset-0 -z-10" />
+      <div aria-hidden className="hero-melt absolute inset-x-0 bottom-0 -z-10" />
 
       <div className="relative mx-auto flex w-full max-w-[1100px] flex-1 flex-col items-center px-5 pt-[calc(var(--menubar-h)+15vh)] pb-16 text-center sm:pt-[calc(var(--menubar-h)+17vh)] lg:mx-0 lg:max-w-none lg:items-start lg:justify-center lg:pt-[var(--menubar-h)] lg:pr-[460px] lg:pb-0 lg:pl-[max(56px,7vw)] lg:text-left 3xl:pr-[520px] 3xl:pl-[8vw]">
         <h1 className="text-[44px] leading-[1.02] font-semibold tracking-[-0.035em] text-balance text-white sm:text-[68px] lg:text-[clamp(60px,6.4vw,140px)] 3xl:text-[7vw] lg:leading-[1]">

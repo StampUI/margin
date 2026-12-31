@@ -23,11 +23,15 @@ type Menu = { id: string; label: string; title: React.ReactNode; rows: Row[] };
 
 const GO: Row[] = [
   { label: "Tour", href: "#tour", hint: "⌥1" },
-  { label: "Resurfacing", href: "#resurfacing", hint: "⌥2" },
-  { label: "Agents Waiting", href: "#waiting", hint: "⌥3" },
-  { label: "Parking Text", href: "#park", hint: "⌥4" },
-  { label: "Privacy", href: "#private", hint: "⌥5" },
-  { label: "Source", href: "#source", hint: "⌥6" },
+  { label: "Quick Add", href: "#quick-add", hint: "⌥2" },
+  { label: "Resurfacing", href: "#resurfacing", hint: "⌥3" },
+  { label: "Next Call", href: "#next-call", hint: "⌥4" },
+  { label: "Agents Waiting", href: "#waiting", hint: "⌥5" },
+  { label: "Agent Limits", href: "#quota", hint: "⌥6" },
+  { label: "Parking Text", href: "#park", hint: "⌥7" },
+  { label: "Privacy", href: "#private", hint: "⌥8" },
+  { label: "End of the Day", href: "#day-close", hint: "⌥9" },
+  { label: "Source", href: "#source", hint: "⌥0" },
   null,
   { label: "Features and Shortcuts", href: "/features" },
   { label: "Wallpapers", href: "/wallpapers" },
@@ -157,14 +161,14 @@ export function MenuBar() {
     };
   }, [hintGone]);
 
-  // ⌥1 to ⌥6 jump to the sections, as the Go menu says.
+  // ⌥1 to ⌥9, then ⌥0, jump to the sections, as the Go menu says.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-      const n = /^Digit([1-6])$/.exec(e.code);
-      const row = n && GO[Number(n[1]) - 1];
+      const n = /^Digit([0-9])$/.exec(e.code);
+      const row = n && GO[(Number(n[1]) + 9) % 10];
       if (!row?.href) return;
       e.preventDefault();
       document.querySelector(row.href)?.scrollIntoView();
