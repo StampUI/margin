@@ -60,6 +60,60 @@ final class ActivityTests: MarginTestCase {
         XCTAssertLessThan(TranscriptScan.scan(data).consumed, data.count)
     }
 
+    func testChunkedTranscriptScanMatchesWholeScan() throws {
+        var text = ""
+        for index in 0..<4_000 {
+            let hour = String(format: "%02d", index % 24)
+            text += #"{"type":"assistant","message":{"content":"\#(String(repeating: "x", count: index % 90))"},"timestamp":"2026-12-30T\#(hour):00:00.000Z"}"# + "\n"
+            if index % 3 == 0 { text += #"{"type":"user","timestamp":"2026-12-30T01:00:00.000Z"}"# + "\n" }
+        }
+        // One line far longer than two chunks, with its type and timestamp at the end as Claude Code writes them.
+        text += #"{"message":""# + String(repeating: "y", count: 300_000) + #"","type":"assistant","timestamp":"2026-12-31T09:30:00.000Z"}"# + "\n"
+        text += #"{"type":"assistant","timestamp":"2026-12-31T09:31:00.000Z"}"# + "\n" + #"{"type":"assistant","times"#
+        let data = Data(text.utf8)
+        XCTAssertGreaterThan(data.count, 4 * 65_536)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("margin-scan-\(UUID().uuidString).jsonl")
+        try data.write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let whole = TranscriptScan.scan(data)
+        let chunked = try XCTUnwrap(TranscriptScan.scan(file: url, from: 0))
+        XCTAssertEqual(chunked.hours, whole.hours)
+        XCTAssertEqual(chunked.offset, whole.consumed)
+        XCTAssertEqual(chunked.hours["2026-12-31T09"], 2)
+        XCTAssertLessThan(chunked.offset, data.count, "The unfinished last line waits for the next pass")
+
+        // Resuming from the middle finds the rest.
+        let half = try XCTUnwrap(TranscriptScan.scan(file: url, from: chunked.offset))
+        XCTAssertEqual(half.offset, chunked.offset)
+        XCTAssertEqual(half.hours, [:])
+
+        // Memory stays bounded: never more than three chunks held at once.
+        var lines = TranscriptScan.Chunks(chunk: 65_536)
+        var offset = 0
+        while offset < data.count { lines.feed(data.subdata(in: offset..<min(data.count, offset + 65_536))); offset += 65_536 }
+        XCTAssertLessThanOrEqual(lines.peakBuffer, 3 * 65_536)
+        XCTAssertEqual(lines.hours, whole.hours)
+    }
+
+    func testOldTranscriptHoursAreDropped() {
+        let hours = ["2026-12-20T09": 4, "2026-12-24T10": 2, "2026-12-24T09": 1, "2026-12-31T09": 3]
+        let cutoff = calendar.date(byAdding: .day, value: -7, to: now)!
+        XCTAssertEqual(TranscriptScan.pruned(hours, before: cutoff), ["2026-12-24T10": 2, "2026-12-31T09": 3])
+        XCTAssertEqual(TranscriptScan.hour(of: now), "2026-12-31T10")
+    }
+
+    func testLongStretchIsSplitByHour() {
+        var log = ActivityLog()
+        let start = now.addingTimeInterval(-90 * 60 - 600)
+        log.record(app: "a", from: start, to: now, calendar: calendar)
+        let grid = log.grid(now: now, calendar: calendar)
+        XCTAssertEqual(grid.cells[6][8], 2_400)
+        XCTAssertEqual(grid.cells[6][9], 3_600)
+        XCTAssertEqual(grid.cells[6][10], 0)
+        XCTAssertEqual(grid.total(day: 6), 6_000)
+    }
+
     func testAgentStreams() {
         XCTAssertEqual(AgentStream.parse(#"{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Edit","input":{"file_path":"/a/b.swift"}}]}}"#, provider: .claude), [.status("Editing b.swift")])
         XCTAssertEqual(AgentStream.parse(#"{"type":"assistant","parent_tool_use_id":"x","message":{"content":[{"type":"text"}]}}"#, provider: .claude), [])

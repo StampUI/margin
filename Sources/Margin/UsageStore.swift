@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import MarginCore
 
 @MainActor
@@ -8,16 +9,29 @@ final class UsageStore: ObservableObject {
     @Published private(set) var names: [String: String]
     private var samples: [String: [Forecast.Sample]] = [:]
     private var lastRefresh = Date.distantPast
-    private var timer: Timer?
+    private var openedAt = Date.distantPast
+    private var background: Repeater?
+    private var bag: AnyCancellable?
 
+    /// Quotas refresh in the background only within two hours of the panel being opened, and never while the user is away.
     init() {
         accounts = isDemo ? Demo.accounts : Disk.load([AccountUsage].self, "accounts.json") ?? []
         names = Disk.load([String: String].self, "account-names.json") ?? [:]
         guard !isDemo else { return }
-        timer = .scheduledTimer(withTimeInterval: 900, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refresh(ifOlderThan: 600) }
+        background = Repeater(Schedule.usage) { [weak self] in
+            guard let self else { return }
+            guard Date().timeIntervalSince(self.openedAt) < 7_200 else { self.background?.stop(); return }
+            self.refresh(ifOlderThan: 600)
         }
-        timer?.tolerance = 120
+        bag = Presence.shared.$isActive.removeDuplicates().sink { [weak self] active in MainActor.assumeIsolated { self?.background?.userIdle = !active } }
+    }
+
+    /// The panel opened: a reading older than five minutes is renewed, and background refreshes run for the next two hours.
+    func panelOpened() {
+        guard !isDemo else { return }
+        openedAt = Date()
+        background?.start()
+        refresh(ifOlderThan: 300)
     }
 
     func name(_ account: AccountUsage) -> String { names[account.id] ?? account.shortName }
@@ -65,8 +79,8 @@ enum UsageReader {
     static func readAll(previous: [AccountUsage]) async -> [AccountUsage] {
         await withTaskGroup(of: (Int, [AccountUsage]).self) { group in
             group.addTask { (0, await claude()) }
-            for (index, home) in codexHomes().enumerated() { group.addTask { (1 + index, codex(home: home)) } }
-            group.addTask { (99, antigravity()) }
+            for (index, home) in await codexHomes().enumerated() { group.addTask { (1 + index, await codex(home: home)) } }
+            group.addTask { (99, await antigravity()) }
             var found: [(Int, [AccountUsage])] = []
             for await item in group { found.append(item) }
             var accounts = found.sorted { $0.0 < $1.0 }.flatMap(\.1)
@@ -94,14 +108,20 @@ enum UsageReader {
     }
 
     private static func claude() async -> [AccountUsage] {
-        guard let tool = Shell.claude else { return [] }
+        guard let tool = await Shell.claude else { return [] }
+        let environments = await withTaskGroup(of: (Int, [String: String]).self) { group in
+            for (index, entry) in claudeHomes().enumerated() { group.addTask { (index, await Shell.environment(for: .claude, home: entry.home)) } }
+            var all: [Int: [String: String]] = [:]
+            for await (index, env) in group { all[index] = env }
+            return all
+        }
         let accounts = await withTaskGroup(of: (Int, AccountUsage?).self) { group in
             for (index, entry) in claudeHomes().enumerated() {
                 group.addTask {
                     guard let before = try? Data(contentsOf: entry.config), UsageParser.claudeProfile(before) != nil else { return (index, nil) }
                     let started = Date()
-                    let answer = Shell.capture(tool, ["-p", "/usage", "--output-format", "json", "--no-session-persistence"],
-                                      environment: Shell.environment(for: .claude, home: entry.home))
+                    let answer = await Shell.capture(tool, ["-p", "/usage", "--output-format", "json", "--no-session-persistence"],
+                                                     environment: environments[index] ?? [:])
                     let after = (try? Data(contentsOf: entry.config)) ?? before
                     guard let profile = UsageParser.claudeProfile(after) else { return (index, nil) }
                     let reading = UsageParser.claudeWindows(after)
@@ -127,18 +147,19 @@ enum UsageReader {
 
     // MARK: Codex
 
-    private static func codexHomes() -> [String?] {
-        guard Shell.codex != nil else { return [] }
+    private static func codexHomes() async -> [String?] {
+        guard await Shell.codex != nil else { return [] }
         let root = Env.userHome.path
         let homes = ((try? FileManager.default.contentsOfDirectory(atPath: root)) ?? []).filter { $0.hasPrefix(".codex") }.sorted()
             .map { root + "/" + $0 }.filter { FileManager.default.fileExists(atPath: $0 + "/auth.json") }
         return homes.map { $0 == root + "/.codex" ? nil : $0 }
     }
 
-    private static func codex(home: String?) -> [AccountUsage] {
-        guard let tool = Shell.codex else { return [] }
-        let output = Shell.capture(tool, ["app-server"], environment: Shell.environment(for: .codex, home: home), input: [
-            #"{"id":1,"method":"initialize","params":{"clientInfo":{"name":"margin","title":"Margin","version":"1.0"}}}"#,
+    private static func codex(home: String?) async -> [AccountUsage] {
+        guard let tool = await Shell.codex else { return [] }
+        let version = AppInfo.version.filter { $0.isLetter || $0.isNumber || $0 == "." || $0 == "-" }
+        let output = await Shell.capture(tool, ["app-server"], environment: await Shell.environment(for: .codex, home: home), input: [
+            #"{"id":1,"method":"initialize","params":{"clientInfo":{"name":"margin","title":"Margin","version":"\#(version)"}}}"#,
             #"{"method":"initialized"}"#,
             #"{"id":2,"method":"account/read","params":{}}"#,
             #"{"id":3,"method":"account/rateLimits/read"}"#,
@@ -150,9 +171,9 @@ enum UsageReader {
 
     // MARK: Antigravity
 
-    private static func antigravity() -> [AccountUsage] {
-        guard let tool = Shell.antigravity else { return [] }
-        let output = Shell.capture(tool, ["-p", "/usage", "--output-format", "json"], environment: Shell.environment(for: .antigravity, home: nil))
+    private static func antigravity() async -> [AccountUsage] {
+        guard let tool = await Shell.antigravity else { return [] }
+        let output = await Shell.capture(tool, ["-p", "/usage", "--output-format", "json"], environment: await Shell.environment(for: .antigravity, home: nil))
         return UsageParser.antigravity(output).map { group in
             let family = group.family.replacingOccurrences(of: " Models", with: "").replacingOccurrences(of: " models", with: "")
             return AccountUsage(id: "antigravity/" + family, provider: .antigravity, name: family, plan: "Antigravity", windows: group.windows, readAt: Date())

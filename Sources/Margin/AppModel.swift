@@ -31,7 +31,7 @@ final class AppModel: ObservableObject {
     }
 
     func refresh() {
-        calendar.reload(); usage.refresh(); activity.refresh(); agent.loadFolders()
+        calendar.reload(); usage.panelOpened(); activity.refresh(); agent.loadFolders()
         sessions.refresh(); drafts.tidy(); reminders.sync(); tasks.beginTurn()
         needsTrust = !isDemo && Preferences.shared.openOnClick && !ClockTrigger.isTrusted
     }

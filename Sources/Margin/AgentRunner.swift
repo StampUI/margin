@@ -15,25 +15,6 @@ enum Notify {
     }
 }
 
-enum AgentAccess: String, CaseIterable, Identifiable {
-    case read = "Read", edit = "Edit", full = "Full"
-    var id: String { rawValue }
-    var detail: String {
-        switch self {
-        case .read: "Read only: answers, changes nothing"
-        case .edit: "Edit: may change files in the folder"
-        case .full: "Full: may run any command, never asks"
-        }
-    }
-    var symbol: String {
-        switch self {
-        case .read: "eye"
-        case .edit: "pencil"
-        case .full: "bolt"
-        }
-    }
-}
-
 /// Runs one job at a time through the user's own Claude Code or Codex.
 @MainActor
 final class AgentRunner: ObservableObject {
@@ -50,7 +31,7 @@ final class AgentRunner: ObservableObject {
     @Published var access: AgentAccess = .edit
     var onFinish: ((String, Bool) -> Void)?
 
-    private var process: Process?
+    private var process: Subprocess?
     private var session: (id: String, account: AccountUsage)?
     private var run = UUID()
     /// Accounts that already turned this job down.
@@ -128,54 +109,53 @@ final class AgentRunner: ObservableObject {
 
     private func start(_ prompt: String, in folder: URL) {
         let account = session?.account ?? usage.accounts.first { $0.id == accountID } ?? usage.best(excluding: tried)
-        guard let account, let tool = Shell.tool(for: account.provider) else {
+        guard let account else {
             phase = .finished(usage.accounts.isEmpty ? "No AI account found. Sign in to Claude Code or Codex first." : "Every account is at its limit.", ok: false)
             return
         }
         usedAccount = usage.name(account)
         phase = .running("Starting")
-        launch(tool, arguments(for: account), prompt: prompt, folder: folder, account: account)
-    }
-
-    private func arguments(for account: AccountUsage) -> [String] {
-        if account.provider == .codex {
-            // Set as config, not flags, because `resume` accepts only config.
-            let sandbox = switch access { case .read: "read-only"; case .edit: "workspace-write"; case .full: "danger-full-access" }
-            let options = ["--json", "--skip-git-repo-check", "-c", "sandbox_mode=\"\(sandbox)\"", "-c", "approval_policy=\"never\""]
-            return ["exec"] + (session.map { ["resume"] + options + [$0.id, "-"] } ?? options + ["-"])
-        }
-        let mode = switch access { case .read: "plan"; case .edit: "acceptEdits"; case .full: "bypassPermissions" }
-        return ["-p", "--output-format", "stream-json", "--verbose", "--permission-mode", mode] + (session.map { ["--resume", $0.id] } ?? [])
-    }
-
-    private func launch(_ tool: String, _ arguments: [String], prompt: String, folder: URL, account: AccountUsage) {
-        let id = UUID(), process = Process(), out = Pipe(), errors = Pipe(), input = Pipe()
+        let id = UUID()
         run = id
-        process.executableURL = URL(fileURLWithPath: tool)
-        process.arguments = arguments
-        process.currentDirectoryURL = folder
-        process.environment = Shell.environment(for: account.provider, home: account.home)
-        process.standardInput = input; process.standardOutput = out; process.standardError = errors
-        input.fileHandleForWriting.ignoreBrokenPipe()
-        do { try process.run() } catch { phase = .finished(error.localizedDescription, ok: false); return }
+        Task {
+            let tool = await Shell.tool(for: account.provider)
+            let environment = await Shell.environment(for: account.provider, home: account.home)
+            guard id == run, isRunning else { return }
+            guard let tool else {
+                let product = switch account.provider { case .claude: "Claude Code"; case .codex: "Codex"; case .antigravity: "Antigravity" }
+                phase = .finished("\(product) is not installed.", ok: false)
+                return
+            }
+            launch(tool, Runner.arguments(for: account.provider, access: access, resume: session?.id), environment: environment, prompt: prompt, folder: folder, account: account, run: id)
+        }
+    }
+
+    private func launch(_ tool: String, _ arguments: [String], environment: [String: String], prompt: String, folder: URL, account: AccountUsage, run id: UUID) {
+        let process: Subprocess
+        do {
+            process = try Subprocess.spawn(tool, arguments, environment: environment, directory: folder.path, input: true, errors: true)
+        } catch { phase = .finished("\(error)", ok: false); return }
         self.process = process
-        DispatchQueue.global().async {
-            try? input.fileHandleForWriting.write(contentsOf: Data(prompt.utf8))
-            try? input.fileHandleForWriting.close()
+        if let input = process.input {
+            DispatchQueue.global().async {
+                try? input.write(contentsOf: Data(prompt.utf8))
+                try? input.close()
+            }
         }
         Task.detached {
-            async let problem = Task.detached { String(decoding: errors.fileHandleForReading.readDataToEndOfFile().suffix(600), as: UTF8.self) }.value
+            let errors = process.errors
+            async let problem: Data = errors == nil ? Data() : Subprocess.readAll(errors!, limit: 4_096)
             var answer: String?
             do {
-                for try await line in out.fileHandleForReading.bytes.lines {
+                for try await line in process.output.bytes.lines {
                     if account.provider == .codex, let text = AgentStream.codexMessage(line) { answer = text }
                     let events = AgentStream.parse(line, provider: account.provider)
                     if !events.isEmpty { await self.receive(events, run: id, account: account) }
                 }
             } catch {}
-            process.waitUntilExit()
-            let stderr = await problem.trimmingCharacters(in: .whitespacesAndNewlines)
-            await self.ended(run: id, account: account, answer: answer, stderr: stderr, code: process.terminationStatus)
+            let code = await process.exitCode()
+            let stderr = String(decoding: (await problem).suffix(600), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            await self.ended(run: id, account: account, answer: answer, stderr: stderr, code: code)
         }
     }
 
@@ -211,15 +191,17 @@ final class AgentRunner: ObservableObject {
         usage.refresh(ifOlderThan: 30)
     }
 
+    /// Stops the job and everything it started: interrupt first, then terminate the whole process group.
     func stop() {
-        guard let process else { if isDemo { phase = .idle }; return }
+        guard let process else { if isDemo { phase = .idle } else if isRunning { run = UUID(); phase = .finished("Stopped", ok: false) }; return }
         run = UUID()
         self.process = nil
         phase = .finished("Stopped", ok: false)
-        process.interrupt()
-        DispatchQueue.global().asyncAfter(deadline: .now() + 2) { if process.isRunning { process.terminate() } }
+        process.signal(SIGINT)
+        DispatchQueue.global().asyncAfter(deadline: .now() + 2) { process.signal(SIGTERM) }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 6) { process.signal(SIGKILL) }
     }
 
-    func quit() { process?.terminate() }
+    func quit() { process?.signal(SIGTERM) }
     func clear() { if !isRunning { session = nil; phase = .idle; usedAccount = nil } }
 }

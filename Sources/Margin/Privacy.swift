@@ -16,7 +16,7 @@ final class Privacy: ObservableObject {
     @Published private(set) var inCall = false
     /// The user asked to see everything during this call.
     @Published private var shownInCall = false
-    private var timer: Timer?
+    private var microphone: MicrophoneWatch?
 
     /// Everything is blurred, by hand or because of a call.
     var all: Bool { manual || inCall && !shownInCall }
@@ -38,17 +38,65 @@ final class Privacy: ObservableObject {
 
     // MARK: Calls
 
+    /// Listens for the microphone starting or stopping instead of asking every few seconds.
+    /// The list of apps behind it is read only then, and when the panel opens.
     func start() {
-        guard !isDemo, timer == nil else { return }
+        guard !isDemo, microphone == nil else { return }
         checkCall()
-        timer = .scheduledTimer(withTimeInterval: 5, repeats: true) { _ in Task { @MainActor in Privacy.shared.checkCall() } }
-        timer?.tolerance = 2
+        // Before macOS 14.2 there is no way to tell which app listens, so there is nothing to watch.
+        guard #available(macOS 14.2, *) else { return }
+        microphone = MicrophoneWatch { [weak self] running in
+            guard let self else { return }
+            if running { self.checkCall() } else if self.inCall { self.inCall = false; self.shownInCall = false; self.peeked = [] }
+        }
     }
 
     func checkCall() {
         let now = Preferences.shared.blurInCalls && CallApps.inCall(microphone: Microphone.listeners())
         guard now != inCall else { return }
         inCall = now; shownInCall = false; peeked = []
+    }
+}
+
+/// Calls back on the main thread when the default input device starts or stops being used by anyone,
+/// and follows the default device when it changes. Hears nothing and needs no permission.
+@MainActor
+final class MicrophoneWatch {
+    private let changed: @MainActor (Bool) -> Void
+    private var device = AudioObjectID(kAudioObjectUnknown)
+    private var running: AudioObjectPropertyListenerBlock?
+    private var defaultDevice: AudioObjectPropertyListenerBlock?
+    private static var runningAddress = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyDeviceIsRunningSomewhere, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+    private static var defaultAddress = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultInputDevice, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+
+    init(_ changed: @escaping @MainActor (Bool) -> Void) {
+        self.changed = changed
+        let block: AudioObjectPropertyListenerBlock = { [weak self] _, _ in MainActor.assumeIsolated { self?.attach(notify: true) } }
+        defaultDevice = block
+        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &Self.defaultAddress, .main, block)
+        attach(notify: false)
+    }
+
+    private func attach(notify: Bool) {
+        var id = AudioObjectID(kAudioObjectUnknown), size = UInt32(MemoryLayout<AudioObjectID>.size)
+        AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &Self.defaultAddress, 0, nil, &size, &id)
+        if id != device {
+            if let running, device != kAudioObjectUnknown { AudioObjectRemovePropertyListenerBlock(device, &Self.runningAddress, .main, running) }
+            running = nil
+            device = id
+            if id != kAudioObjectUnknown {
+                let block: AudioObjectPropertyListenerBlock = { [weak self] _, _ in MainActor.assumeIsolated { self?.report() } }
+                running = block
+                AudioObjectAddPropertyListenerBlock(id, &Self.runningAddress, .main, block)
+            }
+        }
+        if notify { report() }
+    }
+
+    private func report() {
+        var value: UInt32 = 0, size = UInt32(MemoryLayout<UInt32>.size)
+        guard device != kAudioObjectUnknown, AudioObjectGetPropertyData(device, &Self.runningAddress, 0, nil, &size, &value) == noErr else { return changed(false) }
+        changed(value != 0)
     }
 }
 

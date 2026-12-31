@@ -105,81 +105,159 @@ enum Disk {
 }
 
 /// Finds and runs command line tools the way the user's own shell would.
+/// The login shell is asked for PATH once, off the main thread; everything that needs it awaits that answer.
 enum Shell {
-    static let path: String = {
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var resolved: String?
+    private static let resolving = Task.detached(priority: .utility) { () -> String in
+        let found = await resolve()
+        lock.withLock { resolved = found }
+        return found
+    }
+
+    private static var known: [String] {
+        let home = NSHomeDirectory()
+        return ["\(home)/.local/bin", "/opt/homebrew/bin", "/usr/local/bin", "\(home)/.bun/bin", "\(home)/.npm-global/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
+    }
+
+    private static func resolve() async -> String {
         let shell = ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh"
         let marker = "__MARGIN__"
-        let output = capture(shell, ["-lic", "printf '\(marker)%s\(marker)' \"$PATH\""], timeout: 5, environment: ProcessInfo.processInfo.environment)
+        let output = await Subprocess.capture(shell, ["-lic", "printf '\(marker)%s\(marker)' \"$PATH\""], environment: ProcessInfo.processInfo.environment,
+                                              directory: Disk.folder.path, timeout: 5)
         let parts = output.components(separatedBy: marker)
-        let home = NSHomeDirectory()
-        let known = ["\(home)/.local/bin", "/opt/homebrew/bin", "/usr/local/bin", "\(home)/.bun/bin", "\(home)/.npm-global/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
         var seen = Set<String>()
         return ((parts.count > 2 ? parts[1].components(separatedBy: ":") : []) + known)
             .filter { !$0.isEmpty && seen.insert($0).inserted }.joined(separator: ":")
-    }()
-
-    static func find(_ tool: String, also extra: [String] = []) -> String? {
-        (path.split(separator: ":").map { "\($0)/\(tool)" } + extra).first { FileManager.default.isExecutableFile(atPath: $0) }
     }
 
-    static let claude = find("claude", also: ["\(NSHomeDirectory())/.claude/local/claude"])
-    static let codex = find("codex", also: [
-        "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex",
-        "/Applications/Codex.app/Contents/Resources/codex",
-    ])
-    static let antigravity = find("agy")
+    /// The search path, once the login shell has answered.
+    static func searchPath() async -> String { await resolving.value }
 
-    static func tool(for provider: Provider) -> String? {
+    /// Never waits: the full PATH once known, the usual folders until then. Reading it starts the lookup.
+    static var path: String {
+        lock.lock(); let value = resolved; lock.unlock()
+        if let value { return value }
+        _ = resolving
+        return known.joined(separator: ":")
+    }
+
+    static func find(_ tool: String, also extra: [String] = []) async -> String? {
+        ((await searchPath()).split(separator: ":").map { "\($0)/\(tool)" } + extra).first { FileManager.default.isExecutableFile(atPath: $0) }
+    }
+
+    private static let claudeLookup = Task.detached(priority: .utility) { await find("claude", also: ["\(NSHomeDirectory())/.claude/local/claude"]) }
+    private static let codexLookup = Task.detached(priority: .utility) {
+        await find("codex", also: ["/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex", "/Applications/Codex.app/Contents/Resources/codex"])
+    }
+    private static let antigravityLookup = Task.detached(priority: .utility) { await find("agy") }
+
+    static var claude: String? { get async { await claudeLookup.value } }
+    static var codex: String? { get async { await codexLookup.value } }
+    static var antigravity: String? { get async { await antigravityLookup.value } }
+
+    static func tool(for provider: Provider) async -> String? {
         switch provider {
-        case .claude: claude
-        case .codex: codex
-        case .antigravity: antigravity
+        case .claude: await claude
+        case .codex: await codex
+        case .antigravity: await antigravity
         }
     }
 
     /// The user's environment, minus keys that would silently bill an API account or point at another login.
-    static func environment(for provider: Provider, home: String?) -> [String: String] {
-        var env = ProcessInfo.processInfo.environment.filter { key, _ in
-            !key.hasPrefix("CLAUDE") && !key.hasPrefix("ANTHROPIC_") && !key.hasPrefix("OPENAI_") && !key.hasPrefix("CODEX_")
-        }
-        env["PATH"] = path
-        // Headless measurements keep the tools away from the user's own logins too.
-        if Env.headless { env["HOME"] = Env.userHome.path }
-        if let home { env[provider == .codex ? "CODEX_HOME" : "CLAUDE_CONFIG_DIR"] = home }
-        return env
+    /// Headless measurements keep the tools away from the user's own logins too.
+    static func environment(for provider: Provider, home: String?) async -> [String: String] {
+        Runner.environment(from: ProcessInfo.processInfo.environment, path: await searchPath(), provider: provider, home: home,
+                           userHome: Env.headless ? Env.userHome.path : nil)
     }
 
-    /// Runs a tool and returns what it printed. `input` lines are sent `spacing` seconds apart.
-    static func capture(_ tool: String, _ arguments: [String], timeout: TimeInterval = 25,
-                        environment: [String: String], input: [String] = [], until done: ((String) -> Bool)? = nil) -> String {
-        let process = Process(), out = Pipe(), stdin = Pipe()
-        process.executableURL = URL(fileURLWithPath: tool)
-        process.arguments = arguments
-        process.environment = environment
-        process.currentDirectoryURL = Disk.folder
-        process.standardOutput = out
-        process.standardError = FileHandle.nullDevice
-        process.standardInput = input.isEmpty ? FileHandle.nullDevice : stdin
-
-        let lock = NSLock(), finished = DispatchSemaphore(value: 0)
-        var buffer = Data(), signalled = false
-        func finish() { if !signalled { signalled = true; finished.signal() } }
-        out.fileHandleForReading.readabilityHandler = { handle in
-            let chunk = handle.availableData
-            lock.lock(); defer { lock.unlock() }
-            if chunk.isEmpty { handle.readabilityHandler = nil; finish(); return }
-            buffer.append(chunk)
-            if let done, done(String(decoding: buffer, as: UTF8.self)) { finish() }
-        }
-        stdin.fileHandleForWriting.ignoreBrokenPipe()
-        guard (try? process.run()) != nil else { return "" }
-        for line in input { try? stdin.fileHandleForWriting.write(contentsOf: Data((line + "\n").utf8)) }
-        _ = finished.wait(timeout: .now() + timeout)
-        out.fileHandleForReading.readabilityHandler = nil
-        if process.isRunning { process.terminate() }
-        lock.lock(); defer { lock.unlock() }
-        return String(decoding: buffer, as: UTF8.self)
+    /// Runs a tool and returns what it printed. A tool still running after `timeout` is stopped with everything it started.
+    static func capture(_ tool: String, _ arguments: [String], timeout: TimeInterval = 25, environment: [String: String],
+                        input: [String] = [], until done: (@Sendable (String) -> Bool)? = nil) async -> String {
+        await Subprocess.capture(tool, arguments, environment: environment, directory: Disk.folder.path, timeout: timeout, input: input, until: done)
     }
+}
+
+/// Whether someone is at the Mac: recent input, screen unlocked, displays awake, not asleep.
+/// Going idle is noticed by a slow check; coming back is noticed by the first mouse event, so an empty room costs no wakeups.
+@MainActor
+final class Presence: ObservableObject {
+    static let shared = Presence()
+    /// No input for this long counts as away.
+    static let idleAfter: TimeInterval = 120
+
+    @Published private(set) var isActive = true
+    private(set) var locked = false
+    private var idle = false, displaysAsleep = false, asleep = false
+    private var check: Repeater?
+    private var monitor: Any?
+    private var observers: [Any] = []
+
+    static var secondsSinceInput: TimeInterval {
+        CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
+    }
+
+    private init() {
+        guard !isDemo else { return }
+        check = Repeater(Schedule.presence) { [weak self] in self?.evaluate() }
+        check?.start()
+        let workspace = NSWorkspace.shared.notificationCenter
+        func on(_ name: Notification.Name, _ body: @escaping @MainActor (Presence) -> Void) {
+            observers.append(workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { if let self { body(self); self.evaluate() } }
+            })
+        }
+        on(NSWorkspace.willSleepNotification) { $0.asleep = true }
+        on(NSWorkspace.didWakeNotification) { $0.asleep = false }
+        on(NSWorkspace.screensDidSleepNotification) { $0.displaysAsleep = true }
+        on(NSWorkspace.screensDidWakeNotification) { $0.displaysAsleep = false }
+        on(NSWorkspace.didActivateApplicationNotification) { _ in }
+        observers.append(Distributed.observe("com.apple.screenIsLocked") { [weak self] in self?.locked = true; self?.evaluate() })
+        observers.append(Distributed.observe("com.apple.screenIsUnlocked") { [weak self] in self?.locked = false; self?.evaluate() })
+        evaluate()
+    }
+
+    /// Looks again now. Cheap: one call into the window server's input counters.
+    func evaluate() {
+        guard !isDemo else { return }
+        idle = Self.secondsSinceInput >= Self.idleAfter
+        let active = !idle && !locked && !displaysAsleep && !asleep
+        check?.userIdle = !active
+        watchForReturn(!active && !locked && !displaysAsleep && !asleep)
+        if active != isActive { isActive = active }
+    }
+
+    /// While idle at an unlocked screen, the first mouse event means the user is back. Needs no permission.
+    private func watchForReturn(_ on: Bool) {
+        if on, monitor == nil {
+            // Keys only where Accessibility is already granted, so this never asks for anything.
+            let mask: NSEvent.EventTypeMask = ClockTrigger.isTrusted ? [.mouseMoved, .leftMouseDown, .rightMouseDown, .scrollWheel, .keyDown] : [.mouseMoved, .leftMouseDown, .rightMouseDown, .scrollWheel]
+            monitor = NSEvent.addGlobalMonitorForEvents(matching: mask) { [weak self] _ in
+                MainActor.assumeIsolated { self?.evaluate() }
+            }
+        } else if !on, let monitor {
+            NSEvent.removeMonitor(monitor)
+            self.monitor = nil
+        }
+    }
+}
+
+/// Distributed notifications, delivered at once even while Margin is in the background.
+final class Distributed: NSObject {
+    private let body: @MainActor () -> Void
+    private init(_ body: @escaping @MainActor () -> Void) { self.body = body }
+
+    static func observe(_ name: String, _ body: @escaping @MainActor () -> Void) -> Distributed {
+        let observer = Distributed(body)
+        DistributedNotificationCenter.default().addObserver(observer, selector: #selector(fire), name: .init(name), object: nil, suspensionBehavior: .deliverImmediately)
+        return observer
+    }
+
+    @objc private func fire() {
+        if Thread.isMainThread { MainActor.assumeIsolated(body) } else { DispatchQueue.main.async { MainActor.assumeIsolated(self.body) } }
+    }
+
+    deinit { DistributedNotificationCenter.default().removeObserver(self) }
 }
 
 extension FileHandle {

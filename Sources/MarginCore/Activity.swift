@@ -45,6 +45,16 @@ public struct ActivityLog: Codable, Equatable, Sendable {
         days[key, default: [:]][calendar.component(.hour, from: date), default: [:]][app, default: 0] += seconds
     }
 
+    /// Credits the time between two moments, split at each hour so a long stretch lands in the right hours.
+    public mutating func record(app: String, from start: Date, to end: Date, calendar: Calendar = .current) {
+        var start = start
+        while start < end {
+            let next = min(end, calendar.dateInterval(of: .hour, for: start)?.end ?? end)
+            record(app: app, seconds: next.timeIntervalSince(start), at: start, calendar: calendar)
+            start = next
+        }
+    }
+
     public func grid(now: Date = Date(), calendar: Calendar = .current) -> WeekGrid {
         var grid = WeekGrid()
         for row in 0..<7 {
@@ -92,6 +102,75 @@ public enum TranscriptScan {
     }
 
     public static func date(hour: String) -> Date? { UsageParser.iso.date(from: hour + ":00:00Z") }
+
+    /// The key `scan` uses for the hour holding `date`.
+    public static func hour(of date: Date) -> String { String(UsageParser.iso.string(from: date).prefix(13)) }
+
+    /// Drops hours older than `cutoff`.
+    public static func pruned(_ hours: [String: Int], before cutoff: Date) -> [String: Int] {
+        let oldest = hour(of: cutoff)
+        return hours.filter { $0.key >= oldest }
+    }
+
+    /// Reads a transcript from `offset` in fixed chunks. Memory stays near three chunks however large the file or its lines.
+    /// Returns the counts and the offset just past the last whole line.
+    public static func scan(file url: URL, from offset: Int, chunk: Int = 65_536) -> (hours: [String: Int], offset: Int)? {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? handle.close() }
+        guard (try? handle.seek(toOffset: UInt64(offset))) != nil else { return nil }
+        var lines = Chunks(chunk: chunk)
+        while let data = try? handle.read(upToCount: chunk), !data.isEmpty {
+            autoreleasepool { lines.feed(data) }
+        }
+        return (lines.hours, offset + lines.consumed)
+    }
+
+    /// Takes a file piece by piece and counts whole lines as they complete.
+    /// A line longer than two chunks keeps only its first and last chunk: the type and timestamp sit at either end.
+    public struct Chunks {
+        public let chunk: Int
+        public private(set) var hours: [String: Int] = [:]
+        /// Bytes of whole lines seen so far.
+        public private(set) var consumed = 0
+        public private(set) var peakBuffer = 0
+        private var pending = Data()
+        private var tail = Data()
+        private var overlong = false
+        private var lineBytes = 0
+
+        public init(chunk: Int = 65_536) { self.chunk = chunk }
+
+        public mutating func feed(_ data: Data) {
+            if overlong {
+                guard let newline = data.firstIndex(of: 0x0A) else {
+                    lineBytes += data.count
+                    tail = Data((tail + data).suffix(chunk))
+                    return
+                }
+                let end = newline - data.startIndex
+                tail = Data((tail + data.prefix(end)).suffix(chunk))
+                let found = TranscriptScan.scan(pending + tail + Data([0x0A]))
+                hours.merge(found.hours, uniquingKeysWith: +)
+                consumed += lineBytes + end + 1
+                pending = Data(); tail = Data(); overlong = false; lineBytes = 0
+                return feed(Data(data.suffix(from: newline + 1)))
+            }
+            let joined = pending + data
+            peakBuffer = max(peakBuffer, joined.count)
+            let found = TranscriptScan.scan(joined)
+            hours.merge(found.hours, uniquingKeysWith: +)
+            consumed += found.consumed
+            let rest = joined.count - found.consumed
+            if rest <= 2 * chunk {
+                pending = Data(joined.suffix(rest))
+            } else {
+                overlong = true
+                lineBytes = rest
+                pending = Data(joined.suffix(rest).prefix(chunk))
+                tail = Data(joined.suffix(chunk))
+            }
+        }
+    }
 }
 
 public enum MeetingLink {
