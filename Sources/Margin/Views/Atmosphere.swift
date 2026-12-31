@@ -6,6 +6,7 @@ struct Atmosphere: View {
     var hour: Int
     var strength: Double
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var solid
 
     private var palette: (high: Color, mid: Color, low: Color) {
         func c(_ r: Double, _ g: Double, _ b: Double) -> Color { Color(red: r, green: g, blue: b) }
@@ -18,6 +19,16 @@ struct Atmosphere: View {
     }
 
     var body: some View {
+        if solid || Display.reducedTransparency {
+            // Reduce Transparency: a plain near-black or near-white panel, nothing shows through.
+            (scheme == .dark ? Color(red: 0.075, green: 0.075, blue: 0.085) : Color(red: 0.965, green: 0.968, blue: 0.975))
+                .allowsHitTesting(false).accessibilityHidden(true)
+        } else {
+            light
+        }
+    }
+
+    private var light: some View {
         GeometryReader { proxy in
             let size = proxy.size, colors = palette
             ZStack {

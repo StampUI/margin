@@ -50,6 +50,8 @@ final class DraftStore: ObservableObject {
     }
 
     func delete(_ id: UUID) { drafts.removeAll { $0.id == id }; save() }
+    /// Brings back parked text deleted a moment ago, for ⌘Z.
+    func restore(_ draft: Draft) { guard !drafts.contains(where: { $0.id == draft.id }) else { return }; drafts = Drafts.tidy([draft] + drafts); save() }
     func tidy() { let next = Drafts.tidy(drafts); if next != drafts { drafts = next; save() } }
 
     /// Anything a password manager marked as secret stays in memory only.

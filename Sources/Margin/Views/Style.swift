@@ -3,13 +3,16 @@ import SwiftUI
 
 enum Ink {
     static let primary = pair((0.05, 0.07, 0.12, 0.94), (1, 1, 1, 0.95))
-    static let secondary = pair((0.05, 0.07, 0.12, 0.72), (1, 1, 1, 0.68))
-    static let tertiary = pair((0.05, 0.07, 0.12, 0.57), (1, 1, 1, 0.48))
+    // With Increase Contrast on, quiet text still reaches 4.5:1 on the glass.
+    static let secondary = pair((0.05, 0.07, 0.12, 0.72), (1, 1, 1, 0.68), high: ((0.02, 0.03, 0.06, 0.88), (1, 1, 1, 0.86)))
+    static let tertiary = pair((0.05, 0.07, 0.12, 0.57), (1, 1, 1, 0.48), high: ((0.02, 0.03, 0.06, 0.78), (1, 1, 1, 0.74)))
     static let faint = trace(0.1)
     /// Text on a button filled with `primary`.
     static let inverse = pair((1, 1, 1, 1), (0, 0, 0, 0.88))
     /// The brightest point of a light that passes over text.
     static let shine = pair((0.05, 0.07, 0.12, 1), (1, 1, 1, 1))
+    /// A key cap that shows while Command is held. Solid, as it sits on top of text.
+    static let cap = pair((1, 1, 1, 1), (0.19, 0.19, 0.21, 1))
 
     static let pink = pair((0.88, 0.20, 0.52, 1), (0.94, 0.31, 0.61, 1))
     static let orange = pair((0.78, 0.33, 0.17, 1), (0.92, 0.53, 0.40, 1))
@@ -22,10 +25,15 @@ enum Ink {
     static func trace(_ level: Double) -> Color { pair((0.05, 0.10, 0.22, level * 0.95), (1, 1, 1, level)) }
 
     private typealias RGBA = (Double, Double, Double, Double)
-    private static func pair(_ light: RGBA, _ dark: RGBA) -> Color {
+    private static func pair(_ light: RGBA, _ dark: RGBA, high: (RGBA, RGBA)? = nil) -> Color {
         func color(_ c: RGBA) -> NSColor { NSColor(srgbRed: c.0, green: c.1, blue: c.2, alpha: c.3) }
         let light = color(light), dark = color(dark)
-        return Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light })
+        guard let high else { return Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light }) }
+        let strongLight = color(high.0), strongDark = color(high.1)
+        return Color(nsColor: NSColor(name: nil) { appearance in
+            let strong = Display.increasedContrast(appearance)
+            return appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? (strong ? strongDark : dark) : (strong ? strongLight : light)
+        })
     }
 
     static func of(_ provider: Provider) -> Color {
@@ -46,17 +54,29 @@ struct GlassFill: ViewModifier {
     }
 }
 
-/// Invisible until hovered, then a faint glass row.
+/// The system's display settings that change how the panel is drawn.
+enum Display {
+    static func increasedContrast(_ appearance: NSAppearance? = nil) -> Bool {
+        if NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast { return true }
+        let name = appearance?.name
+        return name == .accessibilityHighContrastAqua || name == .accessibilityHighContrastDarkAqua
+            || name == .accessibilityHighContrastVibrantDark || name == .accessibilityHighContrastVibrantLight
+    }
+    static var reducedTransparency: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency }
+}
+
+/// Invisible until hovered or selected with the keyboard, then a faint glass row.
 struct HoverRow: ViewModifier {
     var active = false
     @State private var hovering = false
+    @Environment(\.navSelected) private var selected
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 9, style: .continuous), lit = hovering || selected
         content
-            .background(shape.fill(Ink.surface(hovering ? 0.065 : active ? 0.04 : 0)))
+            .background(shape.fill(Ink.surface(lit ? 0.065 : active ? 0.04 : 0)))
             .contentShape(shape)
             .onHover { hovering = $0 }
-            .animation(.easeOut(duration: 0.12), value: hovering)
+            .animation(.easeOut(duration: 0.12), value: lit)
     }
 }
 
@@ -71,6 +91,7 @@ struct SectionHeader<Trailing: View>: View {
     var count: Int?
     @ViewBuilder var trailing: Trailing
     @State private var hovering = false
+    @ObservedObject private var nav = Nav.shared
 
     var body: some View {
         HStack(spacing: 6) {
@@ -79,7 +100,7 @@ struct SectionHeader<Trailing: View>: View {
                 Text("\(count)").font(.system(size: 11.5, weight: .medium)).monospacedDigit().foregroundStyle(Ink.tertiary).contentTransition(.numericText())
             }
             Spacer()
-            SectionEye(section: section, hovering: hovering)
+            SectionEye(section: section, hovering: hovering || nav.selected != nil && nav.selectedSection == section.rawValue)
             trailing
         }
         .foregroundStyle(Ink.secondary)

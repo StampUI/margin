@@ -8,14 +8,15 @@ struct AgentView: View {
     @State private var prompt = ""
     @State private var expanded = false
     @FocusState private var typing: Bool
+    @Environment(\.accessibilityReduceMotion) private var still
 
     private var ready: Bool { !agent.isRunning && agent.folder != nil && !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if agent.phase != .idle { status.haze().padding(4).transition(.opacity.combined(with: .move(edge: .bottom))) }
+            if agent.phase != .idle { status.haze().padding(4).transition(still ? .opacity : .opacity.combined(with: .move(edge: .bottom))) }
             TextField("", text: $prompt, prompt: Text(agent.phase == .idle ? "Hand off a small job" : "Follow up").foregroundStyle(Ink.tertiary), axis: .vertical)
-                .textFieldStyle(.plain).font(.system(size: 13)).lineLimit(1...6).focused($typing).onSubmit(send)
+                .textFieldStyle(.plain).font(.system(size: 13)).lineLimit(1...6).focused($typing).onSubmit(send).focusEffectDisabled()
                 .padding(.horizontal, 12).padding(.top, 11).padding(.bottom, 9).accessibilityLabel("Job for the agent")
             HStack(spacing: 5) {
                 folderMenu.haze(); accountMenu.haze(); accessMenu
@@ -27,10 +28,32 @@ struct AgentView: View {
             }
             .padding(.horizontal, 8).padding(.bottom, 8)
         }
-        .glass(PanelSurface.radius - 10, fill: 0.06)
+        .modifier(Selectable(radius: PanelSurface.radius - 10))
         .onTapGesture { typing = true }
+        .navRow("agent:composer", primary: { typing = true }, actions: actions)
         .animation(.snappy(duration: 0.25), value: agent.isRunning)
         .animation(.snappy(duration: 0.25), value: agent.phase == .idle)
+    }
+
+    /// The chips and buttons, for Ctrl Return and VoiceOver.
+    private var actions: [NavAction] {
+        var list = [NavAction(title: "Write a job", key: nil) { typing = true }]
+        switch agent.phase {
+        case .running: list.append(NavAction(title: "Stop", key: nil) { agent.stop() })
+        case .finished(let text, _):
+            list.append(NavAction(title: "Copy answer", key: nil) { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(text, forType: .string) })
+            list.append(NavAction(title: "Clear", key: nil) { agent.clear() })
+        case .idle: break
+        }
+        guard !agent.isRunning else { return list }
+        list += agent.recentFolders.map { url in NavAction(title: "Folder: \(url.lastPathComponent)", key: nil) { agent.folder = url } }
+        list.append(NavAction(title: "Choose folder…", key: nil) { agent.chooseFolder() })
+        list.append(NavAction(title: "Account: Auto, most quota left", key: nil) { agent.accountID = nil })
+        list += usage.accounts.filter { $0.provider != .antigravity }.map { account in
+            NavAction(title: "Account: \(account.provider.title) \(usage.name(account))", key: nil) { agent.accountID = account.id }
+        }
+        list += AgentAccess.allCases.map { access in NavAction(title: access.detail, key: nil) { agent.access = access } }
+        return list
     }
 
     private func send() {
@@ -82,7 +105,7 @@ struct AgentView: View {
     }
 
     private var folderMenu: some View {
-        menu(symbol: "folder", text: agent.folder?.lastPathComponent ?? "Folder") {
+        menu(symbol: "folder", text: agent.folder?.lastPathComponent ?? "Folder", context: "Folder") {
             ForEach(agent.recentFolders, id: \.self) { url in Button(url.lastPathComponent) { agent.folder = url } }
             Divider()
             Button("Choose…") { agent.chooseFolder() }
@@ -91,7 +114,7 @@ struct AgentView: View {
 
     private var accountMenu: some View {
         let chosen = usage.accounts.first { $0.id == agent.accountID }
-        return menu(symbol: "sparkle", text: chosen.map { usage.name($0).components(separatedBy: "@")[0] } ?? "Auto") {
+        return menu(symbol: "sparkle", text: chosen.map { usage.name($0).components(separatedBy: "@")[0] } ?? "Auto", context: "Account") {
             Button("Auto, most quota left") { agent.accountID = nil }
             Divider()
             ForEach(usage.accounts.filter { $0.provider != .antigravity }) { account in
@@ -101,14 +124,24 @@ struct AgentView: View {
     }
 
     private var accessMenu: some View {
-        menu(symbol: agent.access.symbol, text: agent.access.rawValue, color: agent.access == .full ? Ink.orange : Ink.secondary) {
+        menu(symbol: agent.access.symbol, text: agent.access.rawValue, context: "Access", color: agent.access == .full ? Ink.orange : Ink.secondary) {
             ForEach(AgentAccess.allCases) { access in Button(access.detail) { agent.access = access } }
         }
     }
 
-    private func menu<Content: View>(symbol: String, text: String, color: Color = Ink.secondary, @ViewBuilder content: () -> Content) -> some View {
+    private func menu<Content: View>(symbol: String, text: String, context: String, color: Color = Ink.secondary, @ViewBuilder content: () -> Content) -> some View {
         Menu(content: content) { ChipLabel(symbol: symbol, text: text, color: color) }
-            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).disabled(agent.isRunning).accessibilityLabel(text)
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).disabled(agent.isRunning).accessibilityLabel("\(context): \(text)")
+            .focusEffectDisabled()
+    }
+}
+
+/// The composer's glass, a little lighter while the keyboard has it selected.
+private struct Selectable: ViewModifier {
+    var radius: CGFloat
+    @Environment(\.navSelected) private var selected
+    func body(content: Content) -> some View {
+        content.glass(radius, fill: selected ? 0.09 : 0.06).animation(.easeOut(duration: 0.12), value: selected)
     }
 }
 

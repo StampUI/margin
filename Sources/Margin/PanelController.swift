@@ -11,7 +11,7 @@ private final class GlassPanel: NSPanel {
     // NSWindow answers undo: itself, which would stop ⌘Z here. Outside a text field it goes on to the app delegate,
     // the end of the responder chain, which undoes the last task change.
     @objc func undo(_ sender: Any?) {
-        if editing { undoManager?.undo() } else { NSApp.sendAction(#selector(undo(_:)), to: NSApp.delegate, from: sender) }
+        if editing { undoManager?.undo() } else if !Nav.shared.undoDraft() { NSApp.sendAction(#selector(undo(_:)), to: NSApp.delegate, from: sender) }
     }
 
     @objc func redo(_ sender: Any?) { if editing { undoManager?.redo() } }
@@ -20,6 +20,7 @@ private final class GlassPanel: NSPanel {
         switch item.action {
         case #selector(undo(_:)):
             if editing { return undoManager?.canUndo == true }
+            if Nav.shared.canUndoDraft { return true }
             guard let menuItem = item as? NSMenuItem, let app = NSApp.delegate as? NSMenuItemValidation else { return true }
             return app.validateMenuItem(menuItem)
         case #selector(redo(_:)): return editing && undoManager?.canRedo == true
@@ -31,12 +32,12 @@ private final class GlassPanel: NSPanel {
 /// Flush with the right edge of the screen. Only the left side is an edge, so only it is rounded.
 struct PanelSurface: View {
     static let radius: CGFloat = 24
-    let model: AppModel
+    @ObservedObject var model: AppModel
     @ObservedObject private var preferences = Preferences.shared
     var body: some View {
         let shape = UnevenRoundedRectangle(topLeadingRadius: Self.radius, bottomLeadingRadius: Self.radius, style: .continuous)
         PanelView(model: model)
-            .background { TimelineView(.everyMinute) { Atmosphere(hour: Calendar.current.component(.hour, from: $0.date), strength: preferences.glow) } }
+            .background { TimelineView(PanelClock(live: model.isOpen)) { Atmosphere(hour: Calendar.current.component(.hour, from: $0.date), strength: preferences.glow) } }
             .clipShape(shape)
     }
 }
@@ -116,6 +117,10 @@ final class PanelController: NSObject {
         panel.contentView = container
 
         model.close = { [weak self] in self?.close() }
+        Nav.shared.model = model
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.paint() }
+        }
         Preferences.shared.$appearance.sink { [weak self] in self?.panel.appearance = $0.appearance }.store(in: &bag)
         Preferences.shared.$tint.map { _ in () }.merge(with: panel.publisher(for: \.effectiveAppearance).map { _ in () })
             .receive(on: DispatchQueue.main).sink { [weak self] in self?.paint() }.store(in: &bag)
@@ -123,12 +128,16 @@ final class PanelController: NSObject {
     }
 
     private func paint() {
-        tint.layer?.backgroundColor = Self.tint(panel.effectiveAppearance, Preferences.shared.tint).cgColor
+        // Reduce Transparency: the glass becomes a solid near-black or near-white.
+        let solid = Display.reducedTransparency
+        tint.layer?.backgroundColor = Self.tint(panel.effectiveAppearance, solid ? 1 : Preferences.shared.tint, solid: solid).cgColor
     }
 
     /// How solid the glass is. Light glass starts out brighter, so the same setting needs less.
-    static func tint(_ appearance: NSAppearance, _ value: Double) -> NSColor {
-        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor(red: 0.03, green: 0.03, blue: 0.045, alpha: value) : NSColor(red: 0.95, green: 0.97, blue: 1, alpha: value)
+    static func tint(_ appearance: NSAppearance, _ value: Double, solid: Bool = false) -> NSColor {
+        let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        if solid { return dark ? NSColor(red: 0.075, green: 0.075, blue: 0.085, alpha: 1) : NSColor(red: 0.965, green: 0.968, blue: 0.975, alpha: 1) }
+        return dark ? NSColor(red: 0.03, green: 0.03, blue: 0.045, alpha: value) : NSColor(red: 0.95, green: 0.97, blue: 1, alpha: value)
     }
 
     /// Rounded on the left, square where it meets the edge of the screen.
@@ -144,19 +153,31 @@ final class PanelController: NSObject {
     }()
 
     func toggle(at clock: CGRect? = nil) {
+        // The hotkey or the status item on a panel opened by hover: take the keyboard instead of closing.
+        if model.isOpen, clock == nil, openedByHover, !panel.isKeyWindow { return focus() }
         // The same click may already have closed the panel from outside.
         if model.isOpen { close() } else if Date().timeIntervalSince(closedAt) > 0.3 { open(at: clock) }
+    }
+
+    /// Becomes the key window without activating Margin, so the app behind keeps its place.
+    private func focus() {
+        openedByHover = false
+        hoverWatch?.invalidate(); hoverWatch = nil
+        panel.makeKeyAndOrderFront(nil)
+        panel.makeFirstResponder(nil)
     }
 
     func open(at clock: CGRect? = nil, hover: Bool = false) {
         guard !model.isOpen else { return }
         // Before anything shows: a call may have started a second ago.
         Privacy.shared.checkCall()
+        // No display at all, for a moment while displays change: nothing to open on.
+        guard let screen = screen(for: clock) else { return }
         anchor = clock
         openedByHover = hover
-        // Ends above the Dock: it reacts to the pointer even through a window that covers it.
-        let screen = screen(for: clock), full = screen.frame, visible = screen.visibleFrame
-        let frame = NSRect(x: full.maxX - Self.width, y: visible.minY, width: Self.width, height: visible.height)
+        // Clear of the Dock on any edge: it reacts to the pointer even through a window that covers it.
+        let visible = screen.visibleFrame
+        let frame = NSRect(x: visible.maxX - Self.width, y: visible.minY, width: Self.width, height: visible.height)
         panel.setFrame(frame, display: true)
         shadow.setFrame(NSRect(x: frame.minX - ShadowPanel.reach + 14, y: frame.minY, width: ShadowPanel.reach, height: frame.height), display: true)
         shadow.alphaValue = 0
@@ -165,6 +186,7 @@ final class PanelController: NSObject {
         if hover { panel.orderFrontRegardless() } else { panel.makeKeyAndOrderFront(nil) }
         if shadow.parent == nil { panel.addChildWindow(shadow, ordered: .below) }
         panel.makeFirstResponder(nil)
+        Nav.shared.attach(panel)
         model.isOpen = true
         // Fresh data can wait until the panel has landed.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in if self?.model.isOpen == true { self?.model.refresh() } }
@@ -177,6 +199,7 @@ final class PanelController: NSObject {
     func close() {
         guard model.isOpen else { return }
         model.isOpen = false
+        Nav.shared.reset()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in if self?.model.isOpen == false { Privacy.shared.panelClosed() } }
         model.pinned = false
         closedAt = Date()
@@ -256,9 +279,9 @@ final class PanelController: NSObject {
     }
 
     /// `clock` uses Core Graphics coordinates, measured down from the top of the main display.
-    private func screen(for clock: CGRect?) -> NSScreen {
+    private func screen(for clock: CGRect?) -> NSScreen? {
         let height = NSScreen.screens.first?.frame.maxY ?? 0
         let point = clock.map { CGPoint(x: $0.midX, y: height - $0.midY) } ?? NSEvent.mouseLocation
-        return NSScreen.screens.first { $0.frame.contains(point) } ?? NSScreen.main ?? NSScreen.screens[0]
+        return NSScreen.screens.first { $0.frame.contains(point) } ?? NSScreen.main ?? NSScreen.screens.first
     }
 }

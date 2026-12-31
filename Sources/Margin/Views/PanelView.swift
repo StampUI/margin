@@ -5,35 +5,65 @@ struct PanelView: View {
     @ObservedObject var model: AppModel
     @ObservedObject var preferences = Preferences.shared
     @ObservedObject private var disk = DiskStatus.shared
+    @ObservedObject private var nav = Nav.shared
+    @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
+        let strong = contrast == .increased || Display.increasedContrast()
         VStack(spacing: 0) {
-            ScrollView(.vertical, showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 18) {
-                    if let problem = disk.problem { DiskProblem(text: problem) }
-                    SummaryView(model: model, tasks: model.tasks, calendar: model.calendar, focus: model.focus).arrive(0)
-                    if model.needsTrust { TrustCard().arrive(1) }
-                    SetAside(model: model, sessions: model.sessions, drafts: model.drafts)
-                    ForEach(Array(preferences.visible.enumerated()), id: \.element) { index, section in
-                        Group { switch section {
-                        case .tasks: TasksView(model: model, store: model.tasks, focus: model.focus)
-                        case .today: TodayView(store: model.calendar)
-                        case .accounts: AccountsView(store: model.usage, agent: model.agent)
-                        case .activity: ActivityView(store: model.activity)
-                        } }.arrive(index + 1)
+            ScrollViewReader { proxy in
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 18) {
+                        if let problem = disk.problem { DiskProblem(text: problem).navSection("disk") }
+                        SummaryView(model: model, tasks: model.tasks, calendar: model.calendar, focus: model.focus).arrive(0)
+                            .overlay(alignment: .topTrailing) { summaryKeys }
+                            .navSection("summary")
+                        if model.needsTrust { TrustCard().arrive(1).navSection("trust") }
+                        SetAside(model: model, sessions: model.sessions, drafts: model.drafts, live: model.isOpen)
+                        ForEach(Array(preferences.visible.enumerated()), id: \.element) { index, section in
+                            Group { switch section {
+                            case .tasks: TasksView(model: model, store: model.tasks, focus: model.focus)
+                            case .today: TodayView(store: model.calendar, live: model.isOpen)
+                            case .accounts: AccountsView(store: model.usage, agent: model.agent)
+                            case .activity: ActivityView(store: model.activity)
+                            } }
+                            .navSection(section.rawValue)
+                            // Increase Contrast: a faint line between sections, and only then.
+                            .overlay(alignment: .top) { if strong { Rectangle().fill(Ink.trace(0.16)).frame(height: 1).padding(.horizontal, 8).offset(y: -9).accessibilityHidden(true) } }
+                            .arrive(index + 1)
+                        }
                     }
+                    .padding(.horizontal, 12).padding(.top, 14).padding(.bottom, 24)
+                    .coordinateSpace(name: Nav.space)
+                    .onPreferenceChange(NavRowsKey.self) { nav.layout(rows: $0) }
                 }
-                .padding(.horizontal, 12).padding(.top, 14).padding(.bottom, 24)
+                .onChange(of: nav.selected) { _, id in
+                    guard let id else { return }
+                    withAnimation(still ? nil : .easeOut(duration: 0.15)) { proxy.scrollTo(id) }
+                }
             }
             .mask(VStack(spacing: 0) { Color.black; LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 24) })
             if preferences.agentEnabled {
                 AgentView(model: model, agent: model.agent, usage: model.usage).padding(10).arrive(5)
+                    .navSection("agent").environment(\.navFooter, true)
+                    .onPreferenceChange(NavFooterKey.self) { nav.layout(footer: $0) }
             }
         }
         .foregroundStyle(Ink.primary)
-        .environment(\.revealed, model.isOpen)
+        // With Reduce Motion the panel arrives already filled in: no wave over the map, no growing bars or ticks.
+        .environment(\.revealed, model.isOpen || still)
         .background { shortcuts }
+        .focusEffectDisabled()
         .onExitCommand { model.close() }
+    }
+
+    /// Held Command: the keys of the three buttons at the top, just under them.
+    private var summaryKeys: some View {
+        HStack(spacing: 0) {
+            ForEach(["⌘B", "⌘P", "⌘,"], id: \.self) { key in Color.clear.frame(width: 22, height: 1).keyHint(key, alignment: .center) }
+        }
+        .offset(y: 30)
     }
 
     private var shortcuts: some View {
@@ -43,8 +73,22 @@ struct PanelView: View {
             Button("Close") { model.close() }.keyboardShortcut("w")
             Button("Blur everything") { Privacy.shared.toggleAll() }.keyboardShortcut("b")
             Button("Keep open") { model.pinned.toggle() }.keyboardShortcut("p")
+            Button("Join the next meeting") { nav.joinNext() }.keyboardShortcut("j")
         }
         .opacity(0).accessibilityHidden(true)
+    }
+}
+
+/// Minute ticks while the panel is open, none while it is away.
+struct PanelClock: TimelineSchedule {
+    var live: Bool
+    func entries(from start: Date, mode: TimelineScheduleMode) -> AnyIterator<Date> {
+        guard live else { return AnyIterator { nil } }
+        var next = Calendar.current.dateInterval(of: .minute, for: start)?.start ?? start
+        return AnyIterator {
+            defer { next = next.addingTimeInterval(60) }
+            return next
+        }
     }
 }
 
@@ -62,5 +106,8 @@ private struct DiskProblem: View {
         }
         .font(.system(size: 11.5)).padding(.horizontal, 8)
         .accessibilityElement(children: .combine)
+        .padding(.vertical, 4).hoverRow().padding(.vertical, -4)
+        .navRow("disk:problem", primary: { NSWorkspace.shared.activateFileViewerSelecting([Disk.folder]) },
+                actions: [NavAction(title: "Show in Finder", key: nil) { NSWorkspace.shared.activateFileViewerSelecting([Disk.folder]) }])
     }
 }

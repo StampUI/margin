@@ -16,6 +16,12 @@ struct ActivityView: View {
                 HStack(spacing: 10) {
                     tab("Apps", "apps"); tab("Agents", "agents")
                 }
+                .frame(height: 22).padding(.horizontal, 6).hoverRow().padding(.horizontal, -6)
+                .accessibilityElement(children: .contain).accessibilityLabel("Show activity of")
+                .navRow("activity:mode", primary: { mode = apps ? "agents" : "apps" }, actions: [
+                    NavAction(title: "Apps", key: .leftArrow) { mode = "apps" },
+                    NavAction(title: "Agents", key: .rightArrow) { mode = "agents" },
+                ])
             }
             VStack(alignment: .leading, spacing: 9) {
                 HStack(alignment: .top, spacing: 7) {
