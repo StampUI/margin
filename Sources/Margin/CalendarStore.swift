@@ -36,7 +36,7 @@ final class CalendarStore: ObservableObject {
 
     func requestAccess() {
         if EKEventStore.authorizationStatus(for: .event) == .denied {
-            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")!)
+            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars") { NSWorkspace.shared.open(url) }
             return
         }
         Task {
@@ -50,8 +50,8 @@ final class CalendarStore: ObservableObject {
         guard !isDemo, !Env.headless else { return }
         needsAccess = EKEventStore.authorizationStatus(for: .event) != .fullAccess
         let calendar = Calendar.current, now = Date(), today = calendar.startOfDay(for: now)
-        let tomorrow = calendar.date(byAdding: .day, value: 1, to: today)!
-        let dayAfter = calendar.date(byAdding: .day, value: 2, to: today)!
+        guard let tomorrow = calendar.date(byAdding: .day, value: 1, to: today),
+              let dayAfter = calendar.date(byAdding: .day, value: 2, to: today) else { return }
         if !needsAccess {
             let left = fetch(today, tomorrow).filter { $0.end > now }
             showsTomorrow = left.isEmpty

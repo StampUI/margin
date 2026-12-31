@@ -37,18 +37,23 @@ struct AccountsView: View {
     }
 
     private func row(_ account: AccountUsage) -> some View {
-        let left = account.left(), open = expanded == account.id
+        let left = account.left(), open = expanded == account.id, stale = staleness(account)
+        let toggle = { withAnimation(.snappy(duration: 0.22)) { expanded = open ? nil : account.id } }
+        var actions = [NavAction(title: "Rename", key: nil) { rename(account) }]
+        if account.provider != .antigravity { actions.append(NavAction(title: "Use for agent", key: nil) { agent.accountID = account.id }) }
         return VStack(spacing: 0) {
             HStack(spacing: 7) {
                 ProviderIcon(provider: account.provider)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(store.name(account)).font(.system(size: 12.5, weight: .medium)).lineLimit(1).truncationMode(.middle)
-                    Text(detail(account)).font(.system(size: 10.5)).monospacedDigit().foregroundStyle(store.runsOut(account) == nil ? Ink.tertiary : Ink.orange).lineLimit(1)
+                        .foregroundStyle(stale == nil ? Ink.primary : Ink.tertiary)
+                    Text(detail(account)).font(.system(size: 10.5)).monospacedDigit().foregroundStyle(runsOut(account) == nil || stale != nil ? Ink.tertiary : Ink.orange).lineLimit(1)
                 }
                 Spacer(minLength: 8)
-                TickBar(value: left ?? 0, color: Ink.of(account.provider)).frame(width: 112, height: 15)
+                TickBar(value: left ?? 0, color: Ink.of(account.provider).opacity(stale == nil ? 1 : 0.5), pace: account.tightest().flatMap { Forecast.pace($0, now: now) })
+                    .frame(width: 112, height: 15)
                 Text(left.map { "\(Int(($0 * 100).rounded(.down)))%" } ?? "–").font(.system(size: 11.5, weight: .medium)).monospacedDigit()
-                    .foregroundStyle((left ?? 0) > 0.1 ? Ink.secondary : Ink.tertiary).frame(width: 34, alignment: .trailing)
+                    .foregroundStyle((left ?? 0) > 0.1 && stale == nil ? Ink.secondary : Ink.tertiary).frame(width: 34, alignment: .trailing)
             }
             .padding(.horizontal, 7).frame(height: 40).opacity((left ?? 0) > 0.005 ? 1 : 0.6)
             if open {
@@ -57,9 +62,9 @@ struct AccountsView: View {
                     ForEach(account.windows, id: \.label) { window in
                         HStack(spacing: 8) {
                             Text(window.label).foregroundStyle(Ink.secondary).frame(width: 34, alignment: .leading)
-                            Text(window.resetsAt.map { $0 > Date() ? "resets in \(Format.duration($0.timeIntervalSinceNow))" : "" } ?? "").foregroundStyle(Ink.tertiary)
+                            Text(window.resetsAt.map { $0 > now ? "resets in \(Format.duration($0.timeIntervalSince(now)))" : "" } ?? "").foregroundStyle(Ink.tertiary)
                             Spacer()
-                            TickBar(value: window.left(), color: Ink.of(account.provider).opacity(0.75)).frame(width: 104, height: 8)
+                            TickBar(value: window.left(), color: Ink.of(account.provider).opacity(0.75), pace: Forecast.pace(window, now: now)).frame(width: 104, height: 8)
                             Text("\(Int((window.left() * 100).rounded(.down)))%").foregroundStyle(Ink.tertiary).frame(width: 34, alignment: .trailing)
                         }
                     }
@@ -68,22 +73,42 @@ struct AccountsView: View {
             }
         }
         .hoverRow(active: open)
-        .onTapGesture { withAnimation(.snappy(duration: 0.22)) { expanded = open ? nil : account.id } }
+        .onTapGesture(perform: toggle)
         .contextMenu {
             if account.provider != .antigravity { Button("Use for agent") { agent.accountID = account.id } }
             Button("Rename") { rename(account) }
             VeilButton(key: "account:\(account.id)")
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(account.provider.title), \(store.name(account)), \(left.map { "\(Int($0 * 100)) percent left" } ?? "no reading"), \(detail(account))")
+        .accessibilityLabel("\(account.provider.title), \(store.name(account)), \(left.map { "\(Int($0 * 100)) percent left" } ?? "no reading"), \(detail(account))\(stale.map { ", read \(Spoken.minutes($0)) ago" } ?? "")")
         .accessibilityAddTraits(.isButton)
+        .navRow("account:\(account.id)", primary: toggle, actions: actions)
     }
+
+    /// Seconds since the last reading, when that is more than half an hour: the numbers may be out of date.
+    private func staleness(_ account: AccountUsage) -> TimeInterval? {
+        guard let read = account.readAt else { return nil }
+        let age = now.timeIntervalSince(read)
+        return age > 1_800 ? age : nil
+    }
+
+    /// The short window's recent readings first; then, for a week or a day, the pace of the window so far.
+    private func runsOut(_ account: AccountUsage) -> Date? {
+        store.runsOut(account) ?? account.windows.compactMap { Forecast.runsOut($0, now: now) }.min()
+    }
+
+    /// The demo clock in demo mode, so its readings line up.
+    private var now: Date { isDemo ? Demo.now : Date() }
 
     private func detail(_ account: AccountUsage) -> String {
         guard let window = account.tightest() else { return account.signedOut == true ? "Sign in again" : "No reading yet" }
         let left = window.left()
-        let wait = window.resetsAt.flatMap { $0 > Date() ? Format.duration($0.timeIntervalSinceNow) : nil }
-        if let end = store.runsOut(account) { return "Runs out around \(clock(end))" }
+        let wait = window.resetsAt.flatMap { $0 > now ? Format.duration($0.timeIntervalSince(now)) : nil }
+        if let end = runsOut(account) {
+            // A weekly window can run out on another day: say which.
+            let time = clock(end)
+            return Calendar.current.isDate(end, inSameDayAs: now) ? "Runs out around \(time)" : "Runs out \(end.formatted(.dateTime.weekday(.abbreviated))) \(time)"
+        }
         if left > 0.995 { return "Full" }
         if left < 0.005 { return "Back in \(wait ?? "a while")" }
         return "\(window.label)\(wait.map { " resets in \($0)" } ?? " limit")"

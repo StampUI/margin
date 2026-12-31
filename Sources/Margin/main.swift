@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import MarginCore
 import SwiftUI
 
 @MainActor
@@ -13,13 +14,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var settings: NSWindow?
     private var welcome: NSWindow?
     private var bag = Set<AnyCancellable>()
+    /// The meeting ring on the mark: one timer to fifteen minutes before, then every 30 s until two minutes after the start.
+    private var meetingTimer: Timer?
+    private var meetingPhase = MeetingArc.Phase.none
+    private var meetingFade: Timer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if isDemo, let path = ProcessInfo.processInfo.environment["MARGIN_SNAPSHOT"] { return Snapshot.write(model, to: path) }
         NSApp.mainMenu = Self.menu()
         DispatchQueue.global(qos: .utility).async { _ = Shell.path }
         watchTheDay()
-        model.sessions.$waiting.map(\.count).removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] in self?.mark($0) }.store(in: &bag)
+        model.sessions.$waiting.map(\.count).removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] _ in self?.mark() }.store(in: &bag)
+        model.calendar.$events.receive(on: DispatchQueue.main).sink { [weak self] _ in self?.scheduleMeeting() }.store(in: &bag)
         if Env.headless {
             // Stores and timers run; nothing is shown, registered or asked for.
             Privacy.shared.start()
@@ -61,10 +67,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private func watchTheDay() {
         let center = NotificationCenter.default
         for name in [Notification.Name.NSCalendarDayChanged, .NSSystemTimeZoneDidChange] {
-            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.model.dayChanged() } }
+            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.model.dayChanged(); self?.scheduleMeeting() } }
         }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.model.dayChanged() }
+            MainActor.assumeIsolated { self?.model.dayChanged(); self?.scheduleMeeting() }
         }
     }
 
@@ -113,16 +119,63 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         item.button?.action = #selector(statusClicked)
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         statusItem = item
-        mark(model.sessions.waiting.count)
+        mark()
     }
 
-    /// The slice of the menu bar mark turns orange while an agent waits.
-    private func mark(_ count: Int) {
-        let label = count == 0 ? "Margin" : "Margin, \(count) waiting for you"
-        let image = Mark.menuBar(lit: count > 0)
+    /// The slice of the menu bar mark turns orange while an agent waits. Otherwise a ring grows before the next meeting.
+    private func mark(fade: Double = 1) {
+        let count = model.sessions.waiting.count
+        var label = count == 0 ? "Margin" : "Margin, \(count) waiting for you"
+        if count == 0, meetingPhase != .none, let next = nextMeeting() {
+            label = Mark.meetingLabel(Privacy.shared.hides("day:\(next.id)", in: .today) ? nil : next.title, start: next.start)
+        }
+        let image = Mark.menuBar(lit: count > 0, meeting: meetingPhase.progress, fade: fade)
         image.accessibilityDescription = label
         statusItem?.button?.image = image
         statusItem?.button?.toolTip = label
+    }
+
+    private func meetingSlots() -> [MeetingArc.Slot] { model.calendar.events.map { MeetingArc.Slot(start: $0.start, allDay: $0.allDay) } }
+
+    private func nextMeeting() -> AgendaItem? {
+        MeetingArc.pick(meetingSlots(), now: Date()).map { model.calendar.events[$0] }
+    }
+
+    /// Redraws the ring for now and sets one timer for the next moment it changes. Called on calendar changes, a new day and wake.
+    private func scheduleMeeting() {
+        meetingTimer?.invalidate()
+        meetingTimer = nil
+        let now = Date(), slots = meetingSlots(), phase = MeetingArc.phase(slots, now: now)
+        if phase != meetingPhase {
+            let closing = meetingPhase == .closed && phase == .none
+            meetingFade?.invalidate()
+            meetingFade = nil
+            if closing, statusItem != nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { fadeRing() } else { meetingPhase = phase; mark() }
+        } else if phase != .none { mark() }
+        guard let fire = MeetingArc.nextFire(slots, now: now) else { return }
+        let timer = Timer(fire: max(fire, now.addingTimeInterval(1)), interval: 0, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.scheduleMeeting() }
+        }
+        timer.tolerance = phase == .none ? 5 : 1
+        RunLoop.main.add(timer, forMode: .common)
+        meetingTimer = timer
+    }
+
+    /// The closed ring goes away in one quick fade: eight frames over a quarter second.
+    private func fadeRing() {
+        var frame = 0
+        meetingFade = Timer.scheduledTimer(withTimeInterval: 0.03, repeats: true) { [weak self] timer in
+            MainActor.assumeIsolated {
+                guard let self else { return timer.invalidate() }
+                frame += 1
+                if frame >= 8 {
+                    timer.invalidate()
+                    self.meetingFade = nil
+                    self.meetingPhase = .none
+                    self.mark()
+                } else { self.mark(fade: 1 - Double(frame) / 8) }
+            }
+        }
     }
 
     @objc private func statusClicked() {

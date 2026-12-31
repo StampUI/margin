@@ -11,7 +11,8 @@ struct SummaryView: View {
     @ObservedObject private var privacy = Privacy.shared
 
     var body: some View {
-        TimelineView(.everyMinute) { _ in
+        TimelineView(PanelClock(live: model.isOpen)) { context in
+            let now = isDemo ? Demo.now : context.date
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 0) {
                     Text(Date().formatted(.dateTime.weekday(.wide))).foregroundStyle(Ink.primary)
@@ -22,7 +23,11 @@ struct SummaryView: View {
                     IconButton(symbol: "slider.horizontal.3", label: "Settings") { model.openSettings() }
                 }
                 .font(.system(size: 12, weight: .medium)).frame(height: 22)
-                sentence.font(.system(size: 20, weight: .semibold)).tracking(-0.45).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+                let closing = closing(now)
+                VStack(alignment: .leading, spacing: 8) {
+                    sentence(now, closing: closing).font(.system(size: 20, weight: .semibold)).tracking(-0.45).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+                    if closing { moveAction(now) }
+                }
                 if focus.isRunning { FocusBar(focus: focus, live: model.isOpen).veil(focus.taskID.map { "task:\($0)" } ?? "focus", in: .tasks) }
             }
         }
@@ -33,28 +38,81 @@ struct SummaryView: View {
     private func fact(_ symbol: String, _ text: String) -> Text {
         Text(Image(systemName: symbol)).font(.system(size: 16, weight: .semibold)).foregroundStyle(Ink.primary) + Text("\u{00A0}\(text)").foregroundStyle(Ink.primary)
     }
-    private func counted(_ count: Int, _ word: String) -> String { "\(count)\u{00A0}\(word)\(count == 1 ? "" : "s")" }
-
-    private var sentence: Text {
-        let hour = Calendar.current.component(.hour, from: Date())
-        let greeting = (5..<12).contains(hour) ? "Good morning" : (12..<18).contains(hour) ? "Good afternoon" : "Good evening"
-        let open = tasks.arranged.count
-        let meetings = calendar.meetingsLeft
-        var text = dim(greeting) + (preferences.name.isEmpty ? dim(". ") : dim(", ") + Text(preferences.name).foregroundStyle(Ink.primary) + dim(". "))
-        let work = fact("checkmark.square", counted(open, "task"))
-        switch (meetings.count, open) {
-        case (0, 0): text = text + dim("Nothing is waiting for you.")
-        case (0, _): text = text + dim("You have ") + work + dim(calendar.needsAccess ? " open." : " open and no meetings left today.")
-        case (let count, 0): text = text + dim("You have ") + fact("calendar", counted(count, "meeting")) + dim(" left today.")
-        case (let count, _): text = text + dim("You have ") + fact("calendar", counted(count, "meeting")) + dim(" and ") + work + dim(" today.")
+    private func render(_ parts: [DayClose.Part]) -> Text {
+        parts.reduce(Text("")) { text, part in
+            switch part {
+            case .words(let words): text + dim(words)
+            case .fact(let symbol, let value): text + fact(symbol, value)
+            }
         }
+    }
+
+    /// `MARGIN_DAYCLOSE=1` in demo: the day's meetings are over and a few tasks and some focus are done, to draw the evening.
+    private static let demoClose = isDemo && ProcessInfo.processInfo.environment["MARGIN_DAYCLOSE"] == "1"
+
+    private func meetingsLeft(_ now: Date) -> [AgendaItem] {
+        if Self.demoClose { return [] }
+        return isDemo ? calendar.events.filter { !$0.allDay && $0.end > now } : calendar.meetingsLeft
+    }
+
+    private func closing(_ now: Date) -> Bool { DayClose.isClosing(now: now, meetingsLeft: meetingsLeft(now).count) }
+
+    private func facts(_ now: Date) -> DayClose.Facts {
+        if Self.demoClose { return .init(closed: 4, focus: 4_800, steps: Int(model.activity.agentGrid.total(day: 6))) }
+        return .init(closed: DayClose.closedToday(tasks.tasks, now: now), focus: focus.seconds(on: now), steps: Int(model.activity.agentGrid.total(day: 6)))
+    }
+
+    private func greeting(_ now: Date) -> Text {
+        dim(DayClose.greeting(now: now)) + (preferences.name.isEmpty ? dim(". ") : dim(", ") + Text(preferences.name).foregroundStyle(Ink.primary) + dim(". "))
+    }
+
+    private func sentence(_ now: Date, closing: Bool) -> Text {
+        if closing, let result = DayClose.result(facts(now)) { return greeting(now) + render(result) }
+        let open = tasks.arranged
+        let meetings = meetingsLeft(now)
+        var text = greeting(now) + render(DayClose.plan(meetings: meetings.count, open: open.count, due: DayClose.dueByToday(open, now: now).count, calendarOff: calendar.needsAccess))
         if let next = meetings.first {
-            let wait = next.start.timeIntervalSinceNow
+            let wait = next.start.timeIntervalSince(now)
             let title = privacy.hides("day:\(next.id)", in: .today) ? "Your next one" : next.title
             if wait <= 0 { text = text + dim(" ") + Text(title).foregroundStyle(Ink.primary) + dim(" is on now.") }
             else if wait < 3_600 { text = text + dim(" ") + Text(title).foregroundStyle(Ink.primary) + dim(" starts in \(max(1, Int((wait / 60).rounded())))\u{00A0}min.") }
         }
         return text
+    }
+
+    /// The evening's one action: what is due by today moves to tomorrow, as one undo step.
+    @ViewBuilder private func moveAction(_ now: Date) -> some View {
+        let due = DayClose.dueByToday(tasks.arranged, now: now).map(\.id)
+        if !due.isEmpty {
+            let move = {
+                guard let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: now)) else { return }
+                withAnimation(.snappy(duration: 0.22)) { tasks.moveDue(due, to: tomorrow) }
+            }
+            MoveLink(title: DayClose.moveLabel(due.count), action: move)
+                .navRow("summary:move", primary: move)
+        }
+    }
+}
+
+/// A quiet line of text that acts. It brightens under the pointer.
+private struct MoveLink: View {
+    var title: String
+    var action: () -> Void
+    @State private var hover = false
+    @Environment(\.navSelected) private var selected
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Text(title)
+                Image(systemName: "arrow.right").font(.system(size: 10, weight: .semibold)).offset(x: hover || selected ? 2 : 0)
+            }
+            .font(.system(size: 12.5, weight: .medium)).foregroundStyle(hover || selected ? Ink.primary : Ink.secondary)
+            .frame(height: 22).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+        .animation(.snappy(duration: 0.16), value: hover)
+        .accessibilityLabel(title)
     }
 }
 

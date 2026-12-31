@@ -33,6 +33,19 @@ final class FocusTimer: ObservableObject {
         timer?.invalidate()
         let spent = length - max(0, endsAt.timeIntervalSinceNow)
         taskID = nil
-        if spent >= 60 { tasks.addFocus(id, seconds: spent) }
+        if spent >= 60 {
+            tasks.addFocus(id, seconds: spent)
+            if !isDemo { appDefaults.set(DayClose.record(spent, at: Date(), in: Self.days), forKey: Self.key) }
+        }
+    }
+
+    private static let key = "focusByDay"
+    /// Focus seconds by day ("2026-12-31"), the last 14 days.
+    private static var days: [String: Double] { appDefaults.dictionary(forKey: key) as? [String: Double] ?? [:] }
+
+    /// Focus time on the day of `date`, the running one included.
+    func seconds(on date: Date) -> Double {
+        let running = isRunning && Calendar.current.isDate(date, inSameDayAs: Date()) ? max(0, length - max(0, endsAt.timeIntervalSinceNow)) : 0
+        return (Self.days[DayClose.dayKey(date)] ?? 0) + running
     }
 }
