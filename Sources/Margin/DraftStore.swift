@@ -17,7 +17,12 @@ final class DraftStore: ObservableObject {
 
     func toggle() {
         guard !busy else { return }
-        guard ClockTrigger.isTrusted else { return ClockTrigger.askForTrust() }
+        guard ClockTrigger.isTrusted else {
+            // Say why before System Settings comes up, so it does not appear out of nowhere.
+            note.show("Allow Accessibility", "Margin needs it to park text")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { Access.ask() }
+            return
+        }
         busy = true
         Task {
             defer { busy = false }
@@ -46,7 +51,7 @@ final class DraftStore: ObservableObject {
 
     func copy(_ id: UUID) {
         guard let draft = drafts.first(where: { $0.id == id }) else { return }
-        Clipboard.write(draft.flavours, to: .general)
+        Clipboard.write(draft.payload, to: .general)
     }
 
     func delete(_ id: UUID) { drafts.removeAll { $0.id == id }; save() }
@@ -62,7 +67,7 @@ final class DraftStore: ObservableObject {
     // MARK: Cut and paste
 
     private func take(from app: String?) async -> Draft? {
-        let board = NSPasteboard.general, before = Clipboard.read(board)
+        let board = NSPasteboard.general, before = Clipboard.read(board, restoring: true)
         var count = board.changeCount
         // A selection first. Without one, the whole field, unless it is clearly a document.
         Keys.press("x")
@@ -79,15 +84,23 @@ final class DraftStore: ObservableObject {
         try? await Task.sleep(for: .milliseconds(30))
         let flavours = Clipboard.read(board), text = board.string(forType: .string)
         Clipboard.write(before, to: board)
-        // Blank text is an empty field. Something without any text, such as a picture, was still cut: keep it.
-        if let text, text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return nil }
-        guard !flavours.isEmpty else { return nil }
-        return Draft(text: text ?? "Picture", flavours: flavours, app: app)
+        switch Drafts.judge(text: text, flavours: flavours) {
+        case .nothing: return nil
+        case .park: return Draft(text: text ?? "Picture", flavours: flavours, app: app)
+        case .putBack:
+            // Only spaces or empty lines, but they already left the field: paste them back where they were.
+            Clipboard.write(flavours, to: board, passing: true)
+            let count = board.changeCount
+            Keys.press("v")
+            try? await Task.sleep(for: .milliseconds(450))
+            if board.changeCount == count { Clipboard.write(before, to: board) }
+            return nil
+        }
     }
 
     private func paste(_ draft: Draft) async {
-        let board = NSPasteboard.general, before = Clipboard.read(board)
-        Clipboard.write(draft.flavours, to: board, passing: true)
+        let board = NSPasteboard.general, before = Clipboard.read(board, restoring: true)
+        Clipboard.write(draft.payload, to: board, passing: true)
         let count = board.changeCount
         Keys.press("v")
         // The app reads the clipboard in its own time.
@@ -109,9 +122,23 @@ final class DraftStore: ObservableObject {
 }
 
 enum Clipboard {
-    static func read(_ board: NSPasteboard) -> [[String: Data]] {
+    /// Types that only promise a file. Reading them asks the source app to make that file, which can be slow or fail.
+    private static let promises: Set<String> = [
+        "com.apple.NSFilePromiseItemMetaData", "com.apple.pasteboard.promised-file-url", "com.apple.pasteboard.promised-file-content-type",
+        "com.apple.pasteboard.promised-suggested-file-name", "NSPromiseContentsPboardType", "Apple files promise pasteboard type",
+    ]
+    /// Above this, one flavour is not worth holding in memory just to hand it back.
+    private static let largest = 10 * 1_024 * 1_024
+
+    /// `restoring` is for the copy kept only to put the user's clipboard back afterwards. It skips file promises and
+    /// any flavour over 10 MB, so the restore stays quick; those flavours are lost from the clipboard after parking.
+    static func read(_ board: NSPasteboard, restoring: Bool = false) -> [[String: Data]] {
         (board.pasteboardItems ?? []).map { item in
-            Dictionary(item.types.compactMap { type in item.data(forType: type).map { (type.rawValue, $0) } }, uniquingKeysWith: { a, _ in a })
+            Dictionary(item.types.compactMap { type -> (String, Data)? in
+                if restoring, promises.contains(type.rawValue) { return nil }
+                guard let data = item.data(forType: type), !restoring || data.count <= largest else { return nil }
+                return (type.rawValue, data)
+            }, uniquingKeysWith: { a, _ in a })
         }.filter { !$0.isEmpty }
     }
 
@@ -142,7 +169,8 @@ private enum Field {
         guard let focus = value(element, kAXFocusedUIElementAttribute), CFGetTypeID(focus) == AXUIElementGetTypeID() else { return app.bundleIdentifier != "com.apple.finder" }
         let field = focus as! AXUIElement
         guard let role = value(field, kAXRoleAttribute) as? String else { return true }
-        guard [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole].contains(role) else { return ["AXWebArea", "AXGroup"].contains(role) }
+        // A web area or a group is often a whole document, such as a Google Doc: Select All there would cut all of it.
+        guard [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole].contains(role) else { return false }
         return ((value(field, kAXNumberOfCharactersAttribute) as? Int) ?? 0) < 20_000
     }
 }

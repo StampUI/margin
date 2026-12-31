@@ -1,14 +1,18 @@
 import MarginCore
+import ServiceManagement
 import SwiftUI
 
 struct SettingsView: View {
     @ObservedObject var preferences = Preferences.shared
     @ObservedObject var model: AppModel
+    @ObservedObject private var hotKeys = HotKeyStatus.shared
     @State private var trusted = ClockTrigger.isTrusted
+    @State private var login = LoginItem.status
     @State private var confirmClear = false
     private let tick = Timer.publish(every: 1.5, on: .main, in: .common).autoconnect()
 
     var body: some View {
+        VStack(spacing: 0) {
         Form {
             Section("Open") {
                 Toggle(isOn: $preferences.openOnClick) {
@@ -16,12 +20,23 @@ struct SettingsView: View {
                     Text("⇧-click still opens Notification Center.")
                 }
                 if preferences.openOnClick, !trusted {
-                    LabeledContent { Button("Allow") { ClockTrigger.askForTrust() } } label: { Text("Needs Accessibility"); Text("macOS asks for this before an app may take over a click.") }
+                    LabeledContent { Button("Allow") { Access.ask() } } label: { Text("Needs Accessibility"); Text("macOS asks for this before an app may take over a click.") }
                 }
                 Toggle("Hover over the clock", isOn: $preferences.openOnHover)
-                Picker("Shortcut", selection: $preferences.shortcut) { ForEach(Shortcut.allCases) { Text($0.rawValue).tag($0) } }
+                Picker(selection: $preferences.shortcut) { ForEach(Shortcut.allCases) { Text($0.rawValue).tag($0) } } label: {
+                    Text("Shortcut")
+                    if hotKeys.taken.contains(HotKey.panelID) { taken }
+                }
                 Toggle("Menu bar icon", isOn: $preferences.menuBarIcon)
-                Toggle("Open at login", isOn: Binding { preferences.launchAtLogin } set: { preferences.launchAtLogin = $0 })
+                Toggle(isOn: Binding { login == .enabled || login == .requiresApproval } set: { LoginItem.set($0); login = LoginItem.status }) {
+                    Text("Open at login")
+                    if login == .requiresApproval {
+                        HStack(spacing: 4) {
+                            Text("Needs approval in")
+                            Button("System Settings") { SMAppService.openSystemSettingsLoginItems() }.buttonStyle(.link)
+                        }
+                    }
+                }
             }
             Section("Panel") {
                 TextField("Your name", text: $preferences.name)
@@ -52,6 +67,7 @@ struct SettingsView: View {
             Section("Park text") {
                 Picker(selection: $preferences.parkShortcut) { ForEach(ParkShortcut.allCases) { Text($0.rawValue).tag($0) } } label: {
                     Text("Shortcut")
+                    if hotKeys.taken.contains(HotKey.parkID) { taken }
                     Text("Puts away what you are typing, in any app. Press it in an empty field to get it back. Your clipboard stays as it was.")
                 }
             }
@@ -59,9 +75,12 @@ struct SettingsView: View {
                 Picker("Length", selection: $preferences.focusMinutes) { ForEach([15, 25, 45, 60, 90], id: \.self) { Text("\($0) min").tag($0) } }
             }
             Section("Privacy") {
-                Toggle(isOn: $preferences.blurInCalls) {
-                    Text("Blur during calls")
-                    Text("When a call app or browser uses the microphone. The eye in the panel shows everything again.")
+                // Knowing which app holds the microphone needs macOS 14.2.
+                if #available(macOS 14.2, *) {
+                    Toggle(isOn: $preferences.blurInCalls) {
+                        Text("Blur during calls")
+                        Text("When a call app or browser uses the microphone. The eye in the panel shows everything again.")
+                    }
                 }
                 Toggle(isOn: $preferences.trackApps) {
                     Text("Count time in apps")
@@ -72,11 +91,39 @@ struct SettingsView: View {
                     Button("Clear activity") { confirmClear = true }
                 }
             }
+            Section("Keys") {
+                Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 7) {
+                    ForEach(0..<(Self.keys.count + 1) / 2, id: \.self) { row in
+                        GridRow {
+                            ForEach(Self.keys[(row * 2)..<min(row * 2 + 2, Self.keys.count)], id: \.0) { key, meaning in
+                                Text(key).font(.system(size: 11, weight: .semibold, design: .rounded)).foregroundStyle(.secondary)
+                                    .padding(.horizontal, 5).frame(minWidth: 30, minHeight: 18)
+                                    .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(.quaternary.opacity(0.6)))
+                                    .gridColumnAlignment(.center)
+                                Text(meaning).frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                        }
+                    }
+                }
+                .font(.system(size: 12)).padding(.vertical, 2)
+                .accessibilityElement(children: .combine)
+            }
         }
-        .formStyle(.grouped).frame(width: 460, height: 620)
-        .onReceive(tick) { _ in trusted = ClockTrigger.isTrusted }
+        .formStyle(.grouped)
+        Text("Margin \(AppInfo.version)").font(.system(size: 11)).foregroundStyle(.tertiary).padding(.bottom, 10)
+        }
+        .frame(width: 460, height: 640)
+        .onReceive(tick) { _ in trusted = ClockTrigger.isTrusted; login = LoginItem.status }
         .confirmationDialog("Clear all activity?", isPresented: $confirmClear) { Button("Clear", role: .destructive) { model.activity.clear() } }
     }
+
+    private var taken: some View { Text("Taken by another app").foregroundStyle(.orange) }
+
+    /// What the panel's keys do. Read only.
+    private static let keys: [(String, String)] = [
+        ("↑↓←→", "Move, open steps"), ("↩", "Open"), ("Space", "Done"), ("⌃↩", "More actions"), ("⌘N", "New task"),
+        ("⌘J", "Join meeting"), ("⌘B", "Blur all"), ("⌘P", "Keep open"), ("⌘Z", "Undo"), ("Esc", "Close"),
+    ]
 
     private func move(_ section: PanelSection, _ offset: Int) {
         guard let index = preferences.order.firstIndex(of: section), preferences.order.indices.contains(index + offset) else { return }

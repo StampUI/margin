@@ -13,6 +13,34 @@ final class DraftsTests: MarginTestCase {
         XCTAssertEqual(Drafts.tidy(drafts, now: now).map(\.text), ["mail", "old", "just used"])
         XCTAssertEqual(Drafts.next(drafts, app: "chat")?.text, "old")
         XCTAssertEqual(Drafts.next(drafts, app: "notes")?.text, "mail")
-        XCTAssertEqual(Drafts.tidy((0..<40).map { draft("\($0)", "a", Double($0)) }, now: now).count, 40)
+    }
+
+    func testAtMostTwentyWaitAndOldPayloadsGo() {
+        let capped = Drafts.tidy((0..<40).map { Draft(text: "\($0)", flavours: [], app: "a", at: now.addingTimeInterval(-Double($0) * 60)) }, now: now)
+        XCTAssertEqual(capped.count, Drafts.limit)
+        XCTAssertEqual(capped.first?.text, "0")
+        XCTAssertEqual(capped.last?.text, "19")
+
+        let rich: [[String: Data]] = [["public.utf8-plain-text": Data("hi".utf8), "public.rtf": Data(count: 64)]]
+        let picture: [[String: Data]] = [["public.png": Data(count: 64)]]
+        let week = Drafts.payloadAge
+        let tidied = Drafts.tidy([
+            Draft(text: "fresh", flavours: rich, app: nil, at: now.addingTimeInterval(-week + 60)),
+            Draft(text: "old", flavours: rich, app: nil, at: now.addingTimeInterval(-week - 60)),
+            Draft(text: "Picture", flavours: picture, app: nil, at: now.addingTimeInterval(-week - 120)),
+        ], now: now)
+        XCTAssertEqual(tidied.map(\.text), ["fresh", "old"])
+        XCTAssertEqual(tidied[0].flavours, rich)
+        XCTAssertEqual(tidied[1].flavours, [])
+        XCTAssertEqual(tidied[1].payload, [["public.utf8-plain-text": Data("old".utf8)]])
+    }
+
+    func testBlankCutGoesBack() {
+        let text: [[String: Data]] = [["public.utf8-plain-text": Data(" \n\t ".utf8)]]
+        XCTAssertEqual(Drafts.judge(text: " \n\t ", flavours: text), .putBack)
+        XCTAssertEqual(Drafts.judge(text: "", flavours: text), .putBack)
+        XCTAssertEqual(Drafts.judge(text: "fix the cart", flavours: text), .park)
+        XCTAssertEqual(Drafts.judge(text: nil, flavours: [["public.png": Data(count: 4)]]), .park)
+        XCTAssertEqual(Drafts.judge(text: nil, flavours: []), .nothing)
     }
 }
