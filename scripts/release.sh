@@ -54,7 +54,7 @@ else problem "Tracked files have uncommitted changes (git status)"; fi
 if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then ok "Tag v$VERSION exists"
 else warn "Tag v$VERSION does not exist yet. Create it on the release commit before publishing"; fi
 
-for tool in swift codesign hdiutil ditto shasum; do
+for tool in swift codesign hdiutil ditto shasum python3; do
   command -v "$tool" >/dev/null || problem "Missing tool: $tool"
 done
 
@@ -169,12 +169,12 @@ if [[ $mode == full ]]; then
 fi
 
 step "Building $(basename "$DMG")"
-stage="$(mktemp -d -t margin-dmg)"
-trap 'rm -rf "$stage"' EXIT
-cp -R "$APP" "$stage/"
-ln -s /Applications "$stage/Applications"
+tools="$(mktemp -d -t margin-dmg)"
+trap 'rm -rf "$tools"' EXIT
+python3 -m venv "$tools"
+"$tools/bin/pip" -q --disable-pip-version-check install -r "$ROOT/packaging/dmg/requirements.txt"
 rm -f "$DMG"
-hdiutil create -volname "Margin" -srcfolder "$stage" -fs HFS+ -format UDZO -ov "$DMG"
+"$tools/bin/dmgbuild" -s "$ROOT/packaging/dmg/settings.py" -D here="$ROOT/packaging/dmg" -D app="$APP" "Margin" "$DMG"
 
 if [[ $mode != unsigned ]]; then
   codesign --force --timestamp --sign "$identity" "$DMG"
