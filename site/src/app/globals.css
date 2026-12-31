@@ -1030,3 +1030,10 @@ textarea:focus + .park-caret { visibility: hidden; }
   .scene .scene-row { gap: 9px; padding-inline: 13px; font-size: 15px; }
   .scene .scene-row > small { font-size: 13px; }
 }
+
+/* The film. Its light spills into the page, so the frame has no hard edge. */
+.film-frame { width: min(100%, 1180px, calc((100svh - var(--menubar-h) - 220px) * 16 / 9)); min-width: min(100%, 560px); }
+.film-frame::before { content: ""; position: absolute; inset: -12% -14%; z-index: -1; background: radial-gradient(50% 50% at 50% 50%, rgba(74, 136, 222, 0.5), rgba(40, 84, 160, 0.2) 55%, transparent); pointer-events: none; }
+.film-frame video { border-radius: clamp(14px, 1.8vw, 26px); background: #3f79c6; box-shadow: 0 40px 90px -40px rgba(8, 24, 60, 0.9); }
+.film-play { color: #14335f; background: rgba(255, 255, 255, 0.92); box-shadow: 0 18px 44px -12px rgba(10, 34, 80, 0.55); }
+.film { overflow: clip; }

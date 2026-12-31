@@ -1,6 +1,7 @@
 import { Desktop } from "@/components/Desktop";
 import { MenuBar } from "@/components/MenuBar";
 import { Hero } from "@/components/Hero";
+import { Film } from "@/components/Film";
 import { Gather } from "@/components/Gather";
 import { Story } from "@/components/Story";
 import { Resurface } from "@/components/Resurface";
@@ -26,6 +27,7 @@ export default function Home() {
       <MenuBar />
       <main id="main" tabIndex={-1} className="outline-none">
         <Hero />
+        <Film />
         <Gather />
         <Story />
         <QuickAdd />

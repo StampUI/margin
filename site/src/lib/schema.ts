@@ -37,6 +37,18 @@ export const appSchema = {
       ],
       publisher: MAKER,
     },
+    {
+      "@type": "VideoObject",
+      name: "Margin in 22 seconds",
+      description: "Click the menu bar clock on a Mac: tasks, today's meetings, AI accounts, parked prompts and a blur for screen sharing.",
+      thumbnailUrl: `${site.url}/film/poster.jpg`,
+      contentUrl: `${site.url}/film/margin.mp4`,
+      uploadDate: "2027-01-01",
+      duration: "PT22S",
+      inLanguage: "en",
+      publisher: MAKER,
+      about: { "@id": APP },
+    },
     { "@type": "WebSite", "@id": `${site.url}/#site`, name: "Margin for Mac", url: site.url, inLanguage: "en", publisher: MAKER, about: { "@id": APP } },
   ],
 };

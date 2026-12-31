@@ -16,6 +16,8 @@
 
 **Margin for Mac is a free, open source menu bar app. Click the clock and a side panel opens with your tasks, today's calendar, what is left of your Claude Code and Codex limits, and your week.** It is for people who work on a Mac all day, above all with coding agents. A menu bar calendar shows events and a quota meter shows limits; Margin puts both next to a task list that brings forgotten tasks back. There is no account, no server and no analytics. It needs macOS 14 or later. [Download it](https://github.com/StampUI/margin/releases/latest/download/Margin.dmg).
 
+<a href="https://margin.stampui.com/#film"><img src=".github/assets/film.jpg" alt="Watch Margin in 22 seconds"></a>
+
 Clicking the menu bar clock normally opens Notification Center. Margin opens its panel on the right edge instead. Hover-to-open is an option. Shift-click still opens Notification Center.
 
 ## What it does
