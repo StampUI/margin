@@ -9,3 +9,4 @@ site/.next/
 site/out/
 site/.shots/
 video/
+site/.wrangler/
