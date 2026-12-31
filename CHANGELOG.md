@@ -4,6 +4,8 @@ All notable changes go here. The format follows [Keep a Changelog](https://keepa
 
 ## [Unreleased]
 
+## [0.1.2] - 2027-01-01
+
 ### Changed
 
 - When macOS turns off Accessibility for Margin, the clock opens Notification Center again. Margin now opens once by itself and shows how to turn it back on.
@@ -45,6 +47,7 @@ First version.
 - Optional sync with an Apple Reminders list, for iPhone.
 - Sections can be hidden and reordered.
 
-[Unreleased]: https://github.com/StampUI/margin/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/StampUI/margin/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/StampUI/margin/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/StampUI/margin/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/StampUI/margin/releases/tag/v0.1.0
