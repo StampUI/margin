@@ -132,7 +132,8 @@ final class ClockTrigger: @unchecked Sendable {
         }
         on(main, NSWindow.didBecomeKeyNotification) { $0.updateSetupPoll() }
         on(main, NSWindow.willCloseNotification) { trigger in DispatchQueue.main.async { [weak trigger] in trigger?.updateSetupPoll() } }
-        on(main, Self.trustAsked) { $0.updateSetupPoll() }
+        // Welcome asks on its own path, so the three minutes start from the notification.
+        on(main, Self.trustAsked) { Self.askedAt = Date(); $0.updateSetupPoll() }
         updateSetupPoll()
         checkTrust()
     }
