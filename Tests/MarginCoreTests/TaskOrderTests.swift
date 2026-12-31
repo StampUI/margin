@@ -55,4 +55,71 @@ final class TaskOrderTests: MarginTestCase {
         let old = #"[{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","title":"x","steps":[],"createdAt":1,"touchedAt":1,"focusSeconds":0}]"#
         XCTAssertEqual(try JSONDecoder().decode([TaskItem].self, from: Data(old.utf8)).first?.title, "x")
     }
+
+    // MARK: Clock changes
+
+    private var berlin: Calendar {
+        var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "Europe/Berlin")!; return c
+    }
+    private func berlinDate(_ text: String) -> Date {
+        let f = DateFormatter(); f.calendar = berlin; f.timeZone = berlin.timeZone; f.dateFormat = "yyyy-MM-dd HH:mm"
+        return f.date(from: text)!
+    }
+
+    func testDayThatHas23HoursIsStillOneDay() {
+        let cal = berlin
+        // Sunday 29 March 2026: the clocks jump forward, the day has 23 hours.
+        let sunday = berlinDate("2026-03-29 10:00"), monday = berlinDate("2026-03-30 00:00")
+        XCTAssertEqual(cal.dateComponents([.hour], from: cal.startOfDay(for: sunday), to: monday).hour, 23)
+        let other = TaskItem(title: "other", createdAt: berlinDate("2026-03-28 10:00"))
+        let tomorrow = TaskItem(title: "tomorrow", due: monday, createdAt: berlinDate("2026-03-28 10:00"))
+        XCTAssertEqual(TaskOrder.arrange([other, tomorrow], now: sunday, calendar: cal).map(\.title), ["other", "tomorrow"], "due Monday is not due today")
+        let today = TaskItem(title: "today", due: cal.startOfDay(for: sunday), createdAt: berlinDate("2026-03-28 10:00"))
+        XCTAssertEqual(TaskOrder.arrange([other, today], now: sunday, calendar: cal).map(\.title), ["today", "other"])
+        // One open step and one working day left (Monday): the task is pressing.
+        let step = TaskItem(title: "step", steps: [Step(title: "x")], due: monday, createdAt: berlinDate("2026-03-28 10:00"))
+        XCTAssertTrue(step.isPressing(now: sunday, calendar: cal))
+    }
+
+    func testDayThatHas25HoursIsStillOneDay() {
+        let cal = berlin
+        // Sunday 25 October 2026: the clocks go back, the day has 25 hours.
+        let sunday = berlinDate("2026-10-25 23:30"), monday = berlinDate("2026-10-26 00:00")
+        XCTAssertEqual(cal.dateComponents([.hour], from: cal.startOfDay(for: sunday), to: monday).hour, 25)
+        let other = TaskItem(title: "other", createdAt: berlinDate("2026-10-24 10:00"))
+        let tomorrow = TaskItem(title: "tomorrow", due: monday, createdAt: berlinDate("2026-10-24 10:00"))
+        XCTAssertEqual(TaskOrder.arrange([other, tomorrow], now: sunday, calendar: cal).map(\.title), ["other", "tomorrow"])
+        let step = TaskItem(title: "step", steps: [Step(title: "x")], due: monday, createdAt: berlinDate("2026-10-24 10:00"))
+        XCTAssertTrue(step.isPressing(now: sunday, calendar: cal))
+        XCTAssertTrue(TaskItem(title: "today", due: cal.startOfDay(for: sunday), createdAt: now).isLate(now: berlinDate("2026-10-26 00:30"), calendar: cal))
+    }
+
+    // MARK: Old and odd files
+
+    private func decode(_ json: String) throws -> [TaskItem] { try JSONDecoder().decode([TaskItem].self, from: Data(json.utf8)) }
+
+    func testTasksLoadWithOnlyIdAndTitle() throws {
+        let tasks = try decode(#"[{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","title":"bare"}]"#)
+        XCTAssertEqual(tasks.count, 1)
+        XCTAssertEqual(tasks[0].title, "bare"); XCTAssertEqual(tasks[0].steps, []); XCTAssertNil(tasks[0].due)
+        XCTAssertEqual(tasks[0].focusSeconds, 0); XCTAssertEqual(tasks[0].touchedAt, tasks[0].createdAt)
+    }
+
+    func testUnknownAndMissingFieldsDoNotLoseTasks() throws {
+        let json = #"""
+        [{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","title":"a","createdAt":1,"color":"red","steps":[{"id":"7F9619FF-8B86-D011-B42D-00C04FC964FF","title":"s","note":"new"}]},
+         {"id":"8F9619FF-8B86-D011-B42D-00C04FC964FF","title":"b","touchedAt":5,"createdAt":2,"future":{"x":1}}]
+        """#
+        let tasks = try decode(json)
+        XCTAssertEqual(tasks.map(\.title), ["a", "b"])
+        XCTAssertEqual(tasks[0].steps.map(\.title), ["s"]); XCTAssertEqual(tasks[0].steps.map(\.done), [false])
+        XCTAssertEqual(tasks[1].touchedAt.timeIntervalSinceReferenceDate, 5)
+    }
+
+    func testTaskRoundTripKeepsEveryField() throws {
+        var task = TaskItem(title: "t", steps: [Step(title: "s", done: true)], due: day(2), createdAt: day(-1), doneAt: day(0), focusSeconds: 30)
+        task.waitingOn = "Ada"; task.waitUntil = day(3); task.turnAt = day(-2)
+        let back = try decode(String(data: try JSONEncoder().encode([task]), encoding: .utf8)!)
+        XCTAssertEqual(back, [task])
+    }
 }

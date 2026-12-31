@@ -32,14 +32,25 @@ public struct QuickAdd: Equatable {
         var steps: [String] = []
         if let separator = text.range(of: ": ") ?? text.range(of: " > ") {
             let head = text[..<separator.lowerBound].trimmingCharacters(in: .whitespaces)
-            let tail = text[separator.upperBound...].split(separator: ",")
+            let tailText = text[separator.upperBound...]
+            let tail = tailText.split(separator: ",")
                 .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-            if !head.isEmpty, !tail.isEmpty {
+            if !head.isEmpty, !tail.isEmpty, !isMailPrefix(head), !isClockSplit(head, tailText) {
                 title = head
                 steps = tail
             }
         }
         return QuickAdd(title: title, steps: steps, due: due)
+    }
+
+    /// "Re: invoice" is a subject line, not a task with a step.
+    private static func isMailPrefix(_ head: String) -> Bool {
+        ["re", "fwd", "fw", "aw", "wg", "ynt", "ilt"].contains(head.lowercased())
+    }
+
+    /// "Call at 10: 30" is a time, not a task with a step.
+    private static func isClockSplit(_ head: String, _ tail: Substring) -> Bool {
+        (head.last?.isNumber ?? false) && (tail.first?.isNumber ?? false)
     }
 
     /// "waiting Ada: logo", "waiting for Ada: logo", "bekliyorum Ada: logo". Only with a colon, so "Waiting room" stays a title.
@@ -60,6 +71,9 @@ public struct QuickAdd: Equatable {
         "sun": 1, "mon": 2, "tue": 3, "wed": 4, "thu": 5, "fri": 6, "sat": 7,
         "pazar": 1, "pazartesi": 2, "salı": 3, "çarşamba": 4, "perşembe": 5, "cuma": 6, "cumartesi": 7,
     ]
+    /// Short forms that are also ordinary English words. They only count after "on" or "by".
+    private static let needsConnector: Set<String> = ["sun", "sat", "mon", "wed"]
+
     private static let units: [String: Int] = [
         "day": 1, "days": 1, "week": 7, "weeks": 7, "month": 30, "months": 30,
         "gün": 1, "hafta": 7, "ay": 30,
@@ -94,9 +108,12 @@ public struct QuickAdd: Equatable {
         default: break
         }
         if let weekday = weekdays[last] {
+            // "on friday" and "by friday" lose the connector too. "sat" alone is just a word.
+            let connector = lower.count > 1 && ["on", "by"].contains(lower[lower.count - 2])
+            if needsConnector.contains(last), !connector { return nil }
             let current = calendar.component(.weekday, from: today)
             let ahead = (weekday - current + 7) % 7
-            return result(ahead == 0 ? 7 : ahead, dropping: 1)
+            return result(ahead == 0 ? 7 : ahead, dropping: connector ? 2 : 1)
         }
         return nil
     }

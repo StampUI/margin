@@ -48,4 +48,23 @@ final class UsageTests: MarginTestCase {
         let groups = UsageParser.antigravity(out)
         XCTAssertEqual(groups.first?.windows.map(\.used), [0.75, 0])
     }
+
+    func testResetDatesAcceptFractionsAndOffsets() throws {
+        func same(_ a: Date?, _ b: Date, _ m: String = "", line: UInt = #line) {
+            XCTAssertEqual(a?.timeIntervalSince1970 ?? 0, b.timeIntervalSince1970, accuracy: 0.0001, m, line: line)
+        }
+        let base = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-31T11:30:00Z"))
+        same(UsageParser.date("2026-12-31T11:30:00Z"), base)
+        same(UsageParser.date("2026-12-31T11:30:00.123456789Z"), base.addingTimeInterval(0.123456789))
+        same(UsageParser.date("2026-12-31T11:30:00.5+00:00"), base.addingTimeInterval(0.5))
+        same(UsageParser.date("2026-12-31T13:30:00+02:00"), base)
+        same(UsageParser.date("2026-12-31T13:30:00.25+0200"), base.addingTimeInterval(0.25))
+        same(UsageParser.date("2026-12-31T17:00:00+0530"), base)
+        same(UsageParser.date("2026-12-31T06:30:00-05"), base)
+        same(UsageParser.date("2026-12-31T11:30:00.250"), base.addingTimeInterval(0.25), "no zone means UTC")
+        same(UsageParser.date(1798716600.0), base)
+        same(UsageParser.date(1798716600000.0), base)
+        XCTAssertNil(UsageParser.date("soon"))
+        XCTAssertNil(UsageParser.date(nil))
+    }
 }

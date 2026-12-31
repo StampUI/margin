@@ -8,6 +8,8 @@ import MarginCore
 @MainActor
 final class RemindersBridge: ObservableObject {
     static let listName = "Margin"
+    /// Something the user can act on, in plain words. Nil when sync is fine.
+    @Published var problem: String?
     private let store: EKEventStore
     private let tasks: TaskStore
     private var state = Disk.load(ReminderSync.State.self, "reminders.json") ?? ReminderSync.State()
@@ -29,14 +31,20 @@ final class RemindersBridge: ObservableObject {
         Task {
             guard (try? await store.requestFullAccessToReminders()) == true else {
                 Preferences.shared.syncReminders = false
+                problem = "Margin has no access to Reminders. Turn it on in System Settings, Privacy & Security, Reminders."
                 NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Reminders")!)
                 return
             }
             if list == nil {
                 let known = store.calendars(for: .reminder).first { $0.title == Self.listName && $0.allowsContentModifications }
                 if let made = known ?? makeList() { Preferences.shared.remindersList = made.calendarIdentifier; state = .init(); Disk.save(state, "reminders.json") }
-                else { Preferences.shared.syncReminders = false; NSSound.beep(); return }
+                else {
+                    Preferences.shared.syncReminders = false
+                    problem = "Margin could not create its list in Reminders. Open Reminders, check that an account such as iCloud is on, and try again."
+                    return
+                }
             }
+            problem = nil
             sync()
         }
     }

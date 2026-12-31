@@ -41,12 +41,16 @@ public enum ReminderSync {
             }
         }
 
+        // Links but no task behind any of them: the task file was lost or replaced, not emptied by hand.
+        // Then Reminders is the copy to trust, so nothing is removed there and the tasks come back from it.
+        let present = Set(tasks.map(\.id))
+        let lostLocal = !state.links.isEmpty && !state.links.values.contains { present.contains($0.task) } && (tasks.isEmpty || state.links.count > 1)
+
         for (id, base) in plan.state.links {
             guard let theirs = there[id] else { continue }
             guard let index = plan.tasks.firstIndex(where: { $0.id == base.task }) else {
                 plan.state.links[id] = nil
-                // No tasks at all looks like a lost file, not like a decision to delete everything.
-                if !tasks.isEmpty || state.links.count == 1 { plan.remove.append(id) }
+                if !lostLocal { plan.remove.append(id) }
                 continue
             }
             let mine = plan.tasks[index]
@@ -70,7 +74,7 @@ public enum ReminderSync {
             }
             // Said to Siri or typed on a phone, the same shorthand works.
             guard let parsed = QuickAdd.parse(item.title, now: now, calendar: calendar) else { continue }
-            let task = TaskItem(parsed, due: item.due, now: now)
+            let task = TaskItem(parsed, due: item.due, now: now, calendar: calendar)
             plan.tasks.insert(task, at: 0)
             plan.state.link(item.id, to: task)
             if task.title != item.title || task.due != item.due { plan.update.append(Remote(id: item.id, title: task.title, due: task.due, done: false)) }
@@ -83,8 +87,10 @@ public enum ReminderSync {
 }
 
 extension TaskItem {
-    public init(_ parsed: QuickAdd, due: Date? = nil, now: Date = Date()) {
-        self.init(title: parsed.title, steps: parsed.steps.map { Step(title: $0) }, due: due ?? parsed.due, createdAt: now)
+    public init(_ parsed: QuickAdd, due: Date? = nil, now: Date = Date(), calendar: Calendar = .current) {
+        let day = due ?? parsed.due
+        self.init(title: parsed.title, steps: parsed.steps.map { Step(title: $0) }, due: day,
+                  dueZone: day == nil ? nil : calendar.timeZone.identifier, createdAt: now)
         waitingOn = parsed.waitingOn
         waitUntil = parsed.waitUntil
     }

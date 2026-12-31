@@ -11,4 +11,16 @@ final class SessionsTests: MarginTestCase {
         XCTAssertEqual(found.map(\.reason), ["needs permission", "needs your answer"])
         XCTAssertEqual(AgentSession.waiting(in: "unknown command"), [])
     }
+
+    func testLogLinesBeforeTheList() {
+        let out = """
+        [info] checking sessions
+        starting up...
+        [{"pid":7,"cwd":"/a/halo","status":"waiting","waitingFor":"input needed"}]
+        """
+        XCTAssertEqual(AgentSession.waiting(in: out).map(\.name), ["halo"])
+        let pretty = "warning: [odd] thing\n[\n  {\"pid\": 8, \"cwd\": \"/a/site\", \"status\": \"waiting\"}\n]\n"
+        XCTAssertEqual(AgentSession.waiting(in: pretty).map(\.name), ["site"])
+        XCTAssertEqual(AgentSession.waiting(in: "[info] nothing here\nno json"), [])
+    }
 }

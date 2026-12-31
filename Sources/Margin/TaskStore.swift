@@ -8,7 +8,10 @@ final class TaskStore: ObservableObject {
     private var history: [[TaskItem]] = []
     private var undoTimer: Timer?
 
-    init() { tasks = isDemo ? Demo.tasks : Disk.load([TaskItem].self, "tasks.json") ?? [] }
+    init() {
+        // Finished tasks go after 30 days. The pruned list is written with the next change.
+        tasks = isDemo ? Demo.tasks : TaskOrder.pruned(Disk.load([TaskItem].self, "tasks.json") ?? [])
+    }
 
     var arranged: [TaskItem] { TaskOrder.arrange(tasks) }
     var waiting: [TaskItem] { TaskOrder.waiting(tasks) }
@@ -29,7 +32,7 @@ final class TaskStore: ObservableObject {
 
     private func change(_ label: String? = nil, _ edit: (inout [TaskItem]) -> Void) {
         history.append(tasks)
-        if history.count > 30 { history.removeFirst() }
+        if history.count > TaskOrder.historyLimit { history.removeFirst() }
         edit(&tasks)
         Disk.save(tasks, "tasks.json")
         undoTimer?.invalidate()

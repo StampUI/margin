@@ -54,4 +54,30 @@ final class RemindersTests: MarginTestCase {
         list.append(.init(id: "c", title: "c", due: nil, done: false)); sync(&tasks, &list, &state)
         XCTAssertEqual(ReminderSync.plan(tasks: [], remote: list, state: state, now: now, calendar: calendar).remove, [])
     }
+
+    func testLostTaskFileNeverDeletesRemindersAndPullsThemBack() {
+        var tasks = [TaskItem(title: "only", createdAt: now)], list: [ReminderSync.Remote] = [], state = ReminderSync.State()
+        sync(&tasks, &list, &state)
+        XCTAssertEqual(state.links.count, 1)
+        // The task file is gone: one link, no tasks.
+        let one = ReminderSync.plan(tasks: [], remote: list, state: state, now: now, calendar: calendar)
+        XCTAssertEqual(one.remove, [])
+        XCTAssertEqual(one.tasks.map(\.title), ["only"], "comes back from Reminders")
+        XCTAssertNil(one.update.first)
+
+        // Several links, and one new task typed since the file was lost.
+        tasks = [TaskItem(title: "a", createdAt: now), TaskItem(title: "b", createdAt: now)]; list = []; state = .init()
+        sync(&tasks, &list, &state)
+        let many = ReminderSync.plan(tasks: [TaskItem(title: "fresh", createdAt: now)], remote: list, state: state, now: now, calendar: calendar)
+        XCTAssertEqual(many.remove, [])
+        XCTAssertEqual(Set(many.tasks.map(\.title)), ["fresh", "a", "b"])
+    }
+
+    func testDeletingTheLastTaskOfSeveralStillWorksWhenOthersRemain() {
+        var tasks = [TaskItem(title: "a", createdAt: now), TaskItem(title: "b", createdAt: now)], list: [ReminderSync.Remote] = [], state = ReminderSync.State()
+        sync(&tasks, &list, &state)
+        tasks.removeAll { $0.title == "a" }
+        sync(&tasks, &list, &state)
+        XCTAssertEqual(list.map(\.title), ["b"])
+    }
 }

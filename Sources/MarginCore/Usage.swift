@@ -71,13 +71,25 @@ public enum UsageParser {
         return f
     }()
 
+    /// "2026-12-31T11:30:00Z", with or without fractional seconds, with an offset like +02:00, +0200 or +02,
+    /// or with no zone at all (read as UTC). Numbers are Unix seconds, or milliseconds when large.
     static func date(_ value: Any?) -> Date? {
-        guard var text = value as? String else { return nil }
-        if let dot = text.firstIndex(of: "."), let end = text[dot...].firstIndex(where: { "Z+-".contains($0) }) {
-            text.removeSubrange(dot..<end)
+        if let number = value as? Double { return Date(timeIntervalSince1970: number > 100_000_000_000 ? number / 1000 : number) }
+        guard let raw = value as? String else { return nil }
+        let text = raw.trimmingCharacters(in: .whitespaces)
+        guard let match = pattern.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) else { return nil }
+        func part(_ i: Int) -> String? { Range(match.range(at: i), in: text).map { String(text[$0]) } }
+        guard let day = part(1), let time = part(2), let base = iso.date(from: "\(day)T\(time)Z") else { return nil }
+        var shift = 0.0
+        if let fraction = part(3), let value = Double("0" + fraction) { shift += value }
+        if let sign = part(4), let hours = Int(part(5) ?? "") {
+            let minutes = Int(part(6) ?? "") ?? 0
+            shift -= Double((sign == "-" ? -1 : 1) * (hours * 3600 + minutes * 60))
         }
-        return iso.date(from: text)
+        return base.addingTimeInterval(shift)
     }
+
+    private static let pattern = try! NSRegularExpression(pattern: #"^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})(\.\d+)?(?:Z|([+-])(\d{2})(?::?(\d{2}))?)?$"#)
 
     // Claude Code: `.claude.json`, refreshed by `claude -p "/usage"`.
 
