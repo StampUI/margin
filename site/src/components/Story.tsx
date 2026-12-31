@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { motion, useMotionValueEvent, useScroll } from "motion/react";
+import { motion, useMotionValueEvent, useScroll, useTransform } from "motion/react";
 import { useSceneLight } from "@/lib/sceneLight";
 import { Panel, type SectionKey } from "./panel/Panel";
 import { PanelProvider } from "./panel/state";
@@ -84,6 +84,12 @@ function Pinned() {
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
   const { scrollYProgress: around } = useScroll({ target: ref, offset: ["start end", "end start"] });
   const light = useSceneLight(ref, around);
+  // While the scene comes in or leaves, its light also melts at the top and bottom, so no line shows where the sections meet.
+  const mask = useTransform(light, (v) => {
+    if (v > 0.995) return "none";
+    const f = (50 * Math.sqrt(1 - v)).toFixed(1);
+    return `linear-gradient(180deg, transparent, #000 ${f}%, #000 calc(100% - ${f}%), transparent)`;
+  });
   useMotionValueEvent(scrollYProgress, "change", (p) => {
     const i = Math.min(ITEMS.length - 1, Math.max(0, Math.floor(p * ITEMS.length * 0.999)));
     setActive((a) => (a === i ? a : i));
@@ -101,7 +107,7 @@ function Pinned() {
     <div ref={ref} style={{ height: `${ITEMS.length * 85 + 15}vh` }} className="relative">
       <div className="sticky top-[var(--menubar-h)] h-[calc(100vh-var(--menubar-h))] overflow-hidden">
         {/* atmosphere: one layer per stage, crossfaded; it rises out of the dark as the section arrives and sinks as it leaves */}
-        <motion.div aria-hidden className="absolute inset-0" style={{ opacity: light }}>
+        <motion.div aria-hidden className="absolute inset-0" style={{ opacity: light, maskImage: mask, WebkitMaskImage: mask }}>
           {ITEMS.map((it, i) => (
             <div
               key={it.key}
@@ -112,7 +118,7 @@ function Pinned() {
           <div className="grain absolute inset-0" />
         </motion.div>
         {/* extra light where the panel hangs, like the top right of a desktop */}
-        <motion.div aria-hidden className="absolute inset-y-0 right-0 w-[60%]" style={{ opacity: light, background: "radial-gradient(70% 60% at 100% 0%, rgba(150,190,240,.14), transparent 70%)" }} />
+        <motion.div aria-hidden className="absolute inset-y-0 right-0 w-[60%]" style={{ opacity: light, maskImage: mask, WebkitMaskImage: mask, background: "radial-gradient(70% 60% at 100% 0%, rgba(150,190,240,.14), transparent 70%)" }} />
 
         <div className="relative h-full">
           <div

@@ -431,7 +431,7 @@ textarea:focus-visible {
 }
 
 /* The tunnel (Resurface.tsx): sheets of glass, one behind another, fading into the fog. */
-.tunnel { --sheet-w: min(860px, 52vw, 84vh); position: absolute; inset: 0; }
+.tunnel { --sheet-w: min(860px, 52vw, 84vh); position: absolute; inset: 0; -webkit-mask: linear-gradient(#000 84%, transparent); mask: linear-gradient(#000 84%, transparent); }
 @media (max-width: 767px) { .tunnel { --sheet-w: min(84vw, 360px); } }
 .sheet {
   --w: var(--sheet-w);
