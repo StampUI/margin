@@ -37,7 +37,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         panel = PanelController(model: model)
         model.openSettings = { [weak self] in self?.showSettings() }
         model.agent.onFinish = { [weak self] text, ok in
-            if self?.model.isOpen == false { Notify.send(ok ? "Agent finished" : "Agent stopped", String(text.prefix(160))) }
+            // A banner shows on a shared screen too, so a blurred panel keeps the answer out of it.
+            if self?.model.isOpen == false { Notify.send(ok ? "Agent finished" : "Agent stopped", Privacy.shared.all ? "" : String(text.prefix(160))) }
         }
         clock.onClick = { [weak self] in self?.panel.toggle(at: $0) }
         clock.onHover = { [weak self] in self?.panel.open(at: $0, hover: true) }

@@ -82,6 +82,7 @@ private struct DraftRow: View {
     let model: AppModel
     let store: DraftStore
     var putBack: () -> Void
+    @ObservedObject private var privacy = Privacy.shared
     @State private var hovering = false
     @Environment(\.navSelected) private var selected
 
@@ -105,7 +106,8 @@ private struct DraftRow: View {
             Divider()
             Button("Delete", role: .destructive) { Nav.shared.delete(draft, from: store) }
         }
-        .help(String(draft.text.prefix(600)))
+        // Blurred, the row must not hand its words to a tooltip either.
+        .help(privacy.hides("park:\(draft.id)", in: nil) ? "" : String(draft.text.prefix(600)))
         .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton)
         .accessibilityLabel("Parked text\(appName.map { " from \($0)" } ?? ""): \(draft.title)\(used ? ", put back" : "")")
         .veil("park:\(draft.id)")

@@ -22,7 +22,8 @@ final class FocusTimer: ObservableObject {
         timer = .scheduledTimer(withTimeInterval: length, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                Notify.send("Focus complete", self.title)
+                let hidden = self.taskID.map { Privacy.shared.hides("task:\($0)", in: .tasks) } ?? Privacy.shared.hides(.tasks)
+                Notify.send("Focus complete", hidden ? "" : self.title)
                 self.stop()
             }
         }
