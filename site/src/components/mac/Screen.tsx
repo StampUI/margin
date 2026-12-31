@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { Mark } from "../Mark";
 import { preview } from "@/lib/wallpapers";
 import { Panel } from "../panel/Panel";
@@ -30,6 +30,7 @@ export function MacScreen({ awake, wallpaper }: { awake: boolean; wallpaper: str
   const [open, setOpen] = useState(false);
   const [now, setNow] = useState<Date | null>(null);
   const [apple, setApple] = useState(false);
+  const reduce = useReducedMotion();
 
   useEffect(() => {
     const tick = () => setNow(new Date());
@@ -88,7 +89,7 @@ export function MacScreen({ awake, wallpaper }: { awake: boolean; wallpaper: str
         ))}
       </div>
 
-      <motion.div inert={!open} className="absolute top-[31px] right-0 bottom-0 z-10 w-[362px]" initial={false} animate={{ x: open ? 0 : 440 }} transition={{ type: "spring", stiffness: 230, damping: 30 }}>
+      <motion.div inert={!open} className="absolute top-[31px] right-0 bottom-0 z-10 w-[362px]" initial={false} animate={{ x: open ? 0 : 440 }} transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 230, damping: 30 }}>
         <Panel className="h-full" />
       </motion.div>
     </>
