@@ -17,13 +17,13 @@ export const metadata: Metadata = {
     siteName: "Margin by StampUI",
     title: site.title,
     description: site.description,
-    images: [{ url: "/og.png", width: 1200, height: 630, alt: "Margin, a glass side panel for your Mac" }],
+    images: [{ url: "/og.jpg", width: 1200, height: 630, alt: "Margin, a glass side panel for your Mac" }],
   },
   twitter: {
     card: "summary_large_image",
     title: site.title,
     description: site.description,
-    images: ["/og.png"],
+    images: ["/og.jpg"],
   },
 };
 
