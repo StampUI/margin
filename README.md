@@ -160,3 +160,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 ---
 
 A [StampUI](https://stampui.com) project · [margin.stampui.com](https://margin.stampui.com)
+
+The license covers the code, not the brand. The names Margin and StampUI and their logos are ours. If you publish your own version, give it another name and logo. You may say it is based on Margin.
