@@ -37,7 +37,7 @@ Clicking the menu bar clock normally opens Notification Center. Margin opens its
 - **AI accounts.** Every signed-in Claude Code account, Codex and Antigravity, with quota left and reset time. A brighter tick on the bar shows where an even pace would be now. If a quota (5-hour, daily or weekly) will run out early at your current pace, it says when. Readings older than 30 minutes are dimmed.
 - **On your iPhone.** Optional. Keeps your tasks in an Apple Reminders list named Margin, so you can add one with Siri. No server.
 - **Activity.** 7 days by 24 hours. Apps (time in front, local only) or Agents (Claude Code and Codex steps per hour). The week before you installed it comes from macOS's own display log.
-- **Composer.** Pick a folder, an account and an access level, type a small job. You see live status, then the answer.
+- **Composer.** Pick a folder, an account and an access level, type a small job. You see live status, then the answer. Before the first job in a folder, Margin asks if you trust it.
 
 Sections can be hidden and reordered. The panel follows the light or dark appearance of your Mac, or keeps the one you pick. Everything in it works from the keyboard, see [Shortcuts](#shortcuts).
 

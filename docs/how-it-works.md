@@ -102,6 +102,25 @@ The composer runs one job at a time through your own `claude` or `codex`, in the
 
 Codex runs with approval policy `never`. Full means the agent may run any command without asking. Folders offered in the picker come from the projects Claude Code already knows about.
 
+### Trusted folders
+
+Source: [Trust.swift](../Sources/MarginCore/Trust.swift), [TrustStore.swift](../Sources/Margin/TrustStore.swift)
+
+A folder from a stranger can hold files that run commands. Without a terminal, the tools do not ask about that:
+
+- **Claude Code** (checked with 2.1.358). `claude -p` skips the trust question, as its `--help` says. It then runs the hooks in `.claude/settings.json` and starts the servers in `.mcp.json`, in Read access too. It also takes `.mcp.json` from every folder above, and `.claude/settings.local.json` from the root of the git repository or, in a worktree, from the main checkout.
+- **Codex** (checked with 0.180). `codex exec` does not ask either, but leaves a project's `.codex` configuration off until you trust the project in Codex. Margin's question does not change that setting.
+
+So Margin asks before the first job in a folder, and starts nothing until you answer. Every job passes the same check: a new one, a follow-up, and a retry on another account.
+
+- Trust belongs to the real folder, with symlinks and `..` resolved, and covers its subfolders. A subfolder with hooks or servers of its own is asked about once.
+- The home folder and everything above it, Desktop, Documents, Downloads, Library, the temporary folders, `/Users/Shared` and whole disks are never remembered. There a yes counts for one job.
+- Margin keeps a SHA-256 hash of the files that can start commands: the `.claude` settings, `.mcp.json`, and `config.toml`, `hooks.json` and rules in `.codex`. If one is added or changed, it asks again and says what. Lists of allowed commands do not count, as Claude Code adds to them while you work.
+- If a file cannot be read, Margin asks every time.
+- A yes in Claude Code itself does not count here. Its `hasTrustDialogAccepted` can be set without the question, by hand or by other apps.
+
+Limits: the hash covers the configuration, not the scripts it calls, and not skills, commands, agents, `CLAUDE.md` or `AGENTS.md`. Trust says that you know where the folder comes from. It does not make its files safe.
+
 ## Activity
 
 Source: [ActivityStore.swift](../Sources/Margin/ActivityStore.swift), [Activity.swift](../Sources/MarginCore/Activity.swift)
@@ -113,4 +132,4 @@ Source: [ActivityStore.swift](../Sources/Margin/ActivityStore.swift), [Activity.
 
 Source: [Support.swift](../Sources/Margin/Support.swift)
 
-JSON files in `~/Library/Application Support/Margin`: `tasks.json`, `activity.json`, `agent-scan.json`, `accounts.json`, `account-names.json`, `drafts.json`, `reminders.json`. A file Margin cannot read is moved aside (`.unreadable-<time>`) instead of overwritten. With `MARGIN_DEMO=1` nothing is read or written there.
+JSON files in `~/Library/Application Support/Margin`: `tasks.json`, `activity.json`, `agent-scan.json`, `accounts.json`, `account-names.json`, `drafts.json`, `reminders.json`, `trusted-folders.json`. A file Margin cannot read is moved aside (`.unreadable-<time>`) instead of overwritten. With `MARGIN_DEMO=1` nothing is read or written there.

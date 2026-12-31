@@ -33,6 +33,19 @@ enum Demo {
     ]
 
     static let drafts = [Draft(text: "Rewrite the checkout copy, shorter and calmer", flavours: [], app: "com.apple.Notes", at: ago(6.0 / 1_440))]
+    static let trusted = ["northwind", "halo-shop"].map { TrustedFolder(path: NSHomeDirectory() + "/Developer/" + $0) }
+    static func question(_ kind: String) -> TrustQuestion? {
+        let why = "Files in this folder can make the agent run commands."
+        func ask(_ name: String, _ title: String, _ reason: String) -> TrustQuestion {
+            TrustQuestion(folder: NSHomeDirectory() + "/" + name, findings: [], remembers: true, title: title, reason: "\(why) \(reason)")
+        }
+        return switch kind {
+        case "idle": nil
+        case "changed": ask("Developer/northwind", "Trust northwind again?", "It now has an MCP server.")
+        case "every": ask("Downloads", "Trust Downloads?", "Margin asks every time here.")
+        default: ask("Developer/northwind", "Trust northwind?", "It has hooks and an MCP server.")
+        }
+    }
     static let waiting = [SessionStore.Item(session: AgentSession(pid: 1, folder: "/halo-shop", waitingFor: "permission prompt"), since: ago(4.0 / 1_440), app: "com.apple.Terminal")]
 
     static let accounts: [AccountUsage] = [
@@ -93,8 +106,9 @@ enum Snapshot {
         let canvas = NSSize(width: size[0], height: size[1])
         // Wide snapshots also get a menu bar, to show where the panel comes from.
         let bar: CGFloat = canvas.width > 800 ? 34 : 0
-        // MARGIN_VIEW=welcome draws the first window on its own, MARGIN_VIEW=mark the menu bar mark.
+        // MARGIN_VIEW=welcome draws the first window on its own, MARGIN_VIEW=mark the menu bar mark, MARGIN_VIEW=trusted the trusted folders in Settings.
         if ProcessInfo.processInfo.environment["MARGIN_VIEW"] == "welcome" { return welcome(model, to: path) }
+        if ProcessInfo.processInfo.environment["MARGIN_VIEW"] == "trusted" { return draw(Form { Section { TrustedFolders(store: model.agent.trust, open: true) } }.formStyle(.grouped).frame(width: 460, height: 190), to: path) }
         if ProcessInfo.processInfo.environment["MARGIN_VIEW"] == "mark" { MarkSnapshot.write(to: path); exit(0) }
         let panel = NSRect(x: canvas.width - PanelController.width, y: 0, width: PanelController.width, height: canvas.height - bar)
         model.isOpen = true
@@ -163,8 +177,12 @@ enum Snapshot {
     }
 
     private static func welcome(_ model: AppModel, to path: String) {
+        draw(WelcomeView(model: model) {}, to: path)
+    }
+
+    private static func draw(_ view: some View, to path: String) {
         let light = ProcessInfo.processInfo.environment["MARGIN_THEME"] == "light"
-        let host = NSHostingView(rootView: WelcomeView(model: model) {}.background(light ? Color(white: 0.95) : Color(white: 0.13)))
+        let host = NSHostingView(rootView: view.background(light ? Color(white: 0.95) : Color(white: 0.13)))
         host.appearance = NSAppearance(named: light ? .aqua : .darkAqua)
         host.frame = NSRect(origin: .zero, size: host.fittingSize)
         let window = NSWindow(contentRect: host.frame.offsetBy(dx: -20_000, dy: -20_000), styleMask: .borderless, backing: .buffered, defer: false)

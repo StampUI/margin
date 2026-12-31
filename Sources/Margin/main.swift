@@ -40,6 +40,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             // A banner shows on a shared screen too, so a blurred panel keeps the answer out of it.
             if self?.model.isOpen == false { Notify.send(ok ? "Agent finished" : "Agent stopped", Privacy.shared.all ? "" : String(text.prefix(160))) }
         }
+        model.agent.onAsk = { [weak self] question in
+            if self?.model.isOpen == false { Notify.send("Agent waiting for you", Privacy.shared.all ? "" : question.title) }
+        }
         clock.onClick = { [weak self] in self?.panel.toggle(at: $0) }
         clock.onHover = { [weak self] in self?.panel.open(at: $0, hover: true) }
         clock.onTrustChange = { [weak self] trusted in

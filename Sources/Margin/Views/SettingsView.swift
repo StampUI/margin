@@ -87,6 +87,7 @@ struct SettingsView: View {
                     Text("Count time in apps")
                     Text("App names and minutes, kept on this Mac.")
                 }
+                TrustedFolders(store: model.agent.trust)
                 LabeledContent("Your data") {
                     Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([Disk.folder]) }
                     Button("Clear activity") { confirmClear = true }
@@ -129,6 +130,27 @@ struct SettingsView: View {
     private func move(_ section: PanelSection, _ offset: Int) {
         guard let index = preferences.order.firstIndex(of: section), preferences.order.indices.contains(index + offset) else { return }
         preferences.order.swapAt(index, index + offset)
+    }
+}
+
+/// Folders where an agent may run. Nothing until there is one.
+struct TrustedFolders: View {
+    @ObservedObject var store: TrustStore
+    @State var open = false
+    var body: some View {
+        if !store.folders.isEmpty {
+            LabeledContent("Trusted folders") { Button(open ? "Hide" : "Show") { open.toggle() } }
+            if open {
+                ForEach(store.folders, id: \.path) { folder in
+                    LabeledContent {
+                        Button("Forget") { store.forget(folder.path) }.accessibilityLabel("Forget \(Trust.name(folder.path))")
+                    } label: {
+                        Text(Trust.name(folder.path))
+                        Text((folder.path as NSString).abbreviatingWithTildeInPath).lineLimit(1).truncationMode(.middle)
+                    }
+                }
+            }
+        }
     }
 }
 

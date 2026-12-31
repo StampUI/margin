@@ -4,6 +4,10 @@ All notable changes go here. The format follows [Keep a Changelog](https://keepa
 
 ## [Unreleased]
 
+### Added
+
+- The composer asks before the first job in a folder you have not trusted, and names the hooks, MCP servers or plugins it finds there. It asks again when they change. Settings lists the trusted folders, so you can forget them.
+
 ## [0.1.0] - 2026-12-31
 
 First version.

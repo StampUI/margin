@@ -10,13 +10,17 @@ struct AgentView: View {
     @FocusState private var typing: Bool
     @Environment(\.accessibilityReduceMotion) private var still
 
-    private var ready: Bool { !agent.isRunning && agent.folder != nil && !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var ready: Bool { !agent.isRunning && agent.question == nil && agent.folder != nil && !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if agent.phase != .idle { status.haze().padding(4).transition(still ? .opacity : .opacity.combined(with: .move(edge: .bottom))) }
+            if let question = agent.question {
+                TrustPrompt(question: question, trust: agent.trustAndRun, cancel: agent.decline).padding(4)
+                    .transition(still ? .opacity : .opacity.combined(with: .move(edge: .bottom)))
+            } else if agent.phase != .idle { status.haze().padding(4).transition(still ? .opacity : .opacity.combined(with: .move(edge: .bottom))) }
             TextField("", text: $prompt, prompt: Text(agent.phase == .idle ? "Hand off a small job" : "Follow up").foregroundStyle(Ink.tertiary), axis: .vertical)
                 .textFieldStyle(.plain).font(.system(size: 13)).lineLimit(1...6).focused($typing).onSubmit(send).focusEffectDisabled()
+                .disabled(agent.question != nil).opacity(agent.question == nil ? 1 : 0.6)
                 .padding(.horizontal, 12).padding(.top, 11).padding(.bottom, 9).accessibilityLabel("Job for the agent")
             HStack(spacing: 5) {
                 folderMenu.haze(); accountMenu.haze(); accessMenu
@@ -30,13 +34,25 @@ struct AgentView: View {
         }
         .modifier(Selectable(radius: PanelSurface.radius - 10))
         .onTapGesture { typing = true }
-        .navRow("agent:composer", primary: { typing = true }, actions: actions)
+        .navRow("agent:composer", primary: { if agent.question == nil { typing = true } }, actions: actions)
+        // The text leaves the field only once its job is let through.
+        .onChange(of: agent.startedAt) { prompt = ""; expanded = false }
+        .onChange(of: agent.question, initial: true) { old, question in
+            if question != nil {
+                prompt = agent.waitingPrompt ?? prompt
+                typing = false
+                // On the question, not on a button: the Return that sent the job must not answer it.
+                Nav.shared.ask(TrustPrompt.id)
+            } else if old != nil { typing = true }
+        }
         .animation(.snappy(duration: 0.25), value: agent.isRunning)
         .animation(.snappy(duration: 0.25), value: agent.phase == .idle)
+        .animation(.snappy(duration: 0.25), value: agent.question)
     }
 
     /// The chips and buttons, for Ctrl Return and VoiceOver.
     private var actions: [NavAction] {
+        if agent.question != nil { return TrustPrompt.actions(trust: agent.trustAndRun, cancel: agent.decline) }
         var list = [NavAction(title: "Write a job", key: nil) { typing = true }]
         switch agent.phase {
         case .running: list.append(NavAction(title: "Stop", key: nil) { agent.stop() })
@@ -58,9 +74,7 @@ struct AgentView: View {
 
     private func send() {
         guard ready else { return }
-        let text = prompt
-        prompt = ""; expanded = false
-        agent.send(text)
+        agent.send(prompt)
     }
 
     @ViewBuilder private var status: some View {
@@ -130,8 +144,54 @@ struct AgentView: View {
 
     private func menu<Content: View>(symbol: String, text: String, context: String, color: Color = Ink.secondary, @ViewBuilder content: () -> Content) -> some View {
         Menu(content: content) { ChipLabel(symbol: symbol, text: text, color: color) }
-            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).disabled(agent.isRunning).accessibilityLabel("\(context): \(text)")
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).disabled(agent.isRunning || agent.question != nil).accessibilityLabel("\(context): \(text)")
             .focusEffectDisabled()
+    }
+}
+
+/// Asks before the first job in a folder. Nothing has started yet.
+private struct TrustPrompt: View {
+    static let id = Nav.choice + "trust"
+    var question: TrustQuestion
+    var trust: () -> Void
+    var cancel: () -> Void
+
+    static func actions(trust: @escaping () -> Void, cancel: @escaping () -> Void) -> [NavAction] {
+        [NavAction(title: "Trust and run", key: nil, run: trust), NavAction(title: "Cancel", key: nil, run: cancel)]
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(question.title).font(.system(size: 13, weight: .semibold)).foregroundStyle(Ink.primary).lineLimit(1).truncationMode(.middle).haze()
+                Text(question.reason).font(.system(size: 12)).lineSpacing(1.5).foregroundStyle(Ink.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            .navRow(Self.id, actions: Self.actions(trust: trust, cancel: cancel)).navSection(Self.id)
+            HStack(spacing: 6) { choice("Trust and run", fill: 0.16, run: trust); choice("Cancel", fill: 0.07, run: cancel) }
+        }
+        .padding(.horizontal, 11).padding(.vertical, 10)
+        .background(RoundedRectangle(cornerRadius: PanelSurface.radius - 14, style: .continuous).fill(Ink.surface(0.06)))
+        .onAppear { AccessibilityNotification.Announcement("\(question.title) \(question.reason)").post() }
+    }
+
+    private func choice(_ title: String, fill: Double, run: @escaping () -> Void) -> some View {
+        Button(action: run) { ChoiceLabel(title: title, fill: fill) }.buttonStyle(.plain)
+            .navRow("\(Self.id):\(title)", primary: run).navSection("\(Self.id):\(title)")
+    }
+
+    /// Filled only while the keyboard is on it.
+    private struct ChoiceLabel: View {
+        var title: String
+        var fill: Double
+        @Environment(\.navSelected) private var selected
+        var body: some View {
+            Text(title).font(.system(size: 11.5, weight: .medium)).foregroundStyle(selected ? Ink.inverse : Ink.primary)
+                .padding(.horizontal, 11).frame(height: 26)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(selected ? Ink.primary : Ink.surface(fill)))
+                .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
     }
 }
 

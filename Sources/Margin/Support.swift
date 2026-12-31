@@ -86,6 +86,7 @@ enum Disk {
         switch name {
         case "tasks.json": "tasks"
         case "drafts.json": "parked text"
+        case "trusted-folders.json": "trusted folders"
         default: "data"
         }
     }

@@ -25,23 +25,42 @@ final class AgentRunner: ObservableObject {
     @Published private(set) var lastPrompt = ""
     @Published private(set) var usedAccount: String?
     @Published private(set) var recentFolders: [URL] = []
-    @Published var folder: URL? { didSet { if folder != oldValue { session = nil; if !isDemo { appDefaults.set(folder?.path, forKey: "agentFolder") } } } }
+    @Published var folder: URL? { didSet { if folder != oldValue { session = nil; decline(); if !isDemo { appDefaults.set(folder?.path, forKey: "agentFolder") } } } }
     /// `nil` picks the account with the most room left.
     @Published var accountID: String? { didSet { session = nil } }
     @Published var access: AgentAccess = .edit
+    /// Set while a job waits for the user to trust its folder. Nothing runs meanwhile.
+    @Published private(set) var question: TrustQuestion?
     var onFinish: ((String, Bool) -> Void)?
+    /// A job that was already under way stopped to ask.
+    var onAsk: ((TrustQuestion) -> Void)?
+    let trust = TrustStore()
 
     private var process: Subprocess?
     private var session: (id: String, account: AccountUsage)?
     private var run = UUID()
-    /// Accounts that already turned this job down.
-    private var tried = Set<String>()
+    private struct Job {
+        var prompt: String, folder: URL
+        /// A yes that counts for this job only.
+        var once: TrustedFolder?
+        /// Accounts that already turned this job down.
+        var tried = Set<String>()
+    }
+    private var job: Job?
+    private var waiting: Job?
+    private var checking = false
     private let usage: UsageStore
 
     init(usage: UsageStore) {
         self.usage = usage
         if isDemo {
             folder = URL(fileURLWithPath: NSHomeDirectory() + "/Developer/northwind")
+            // MARGIN_TRUST=1, changed or every shows the question before a job, MARGIN_TRUST=idle the empty composer.
+            if let kind = ProcessInfo.processInfo.environment["MARGIN_TRUST"] {
+                question = Demo.question(kind)
+                waiting = question == nil ? nil : Job(prompt: "Fix the failing checkout test", folder: folder!)
+                return
+            }
             lastPrompt = "Fix the failing checkout test"
             phase = .running("Running npm test"); startedAt = Date().addingTimeInterval(-48); usedAccount = "alex"
             return
@@ -59,8 +78,9 @@ final class AgentRunner: ObservableObject {
     private func trace(_ job: String) {
         onFinish = { print("finished ok=\($1):", $0); exit(0) }
         let watch = $phase.sink { print("phase:", $0); fflush(stdout) }
+        let asks = $question.sink { if let question = $0 { print("asks:", question.title, question.reason); exit(3) } }
         send(job)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 120) { watch.cancel(); exit(1) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 120) { watch.cancel(); asks.cancel(); exit(1) }
     }
     #endif
 
@@ -99,16 +119,49 @@ final class AgentRunner: ObservableObject {
         if panel.runModal() == .OK { folder = panel.url }
     }
 
+    /// The text of the job that waits for an answer.
+    var waitingPrompt: String? { waiting?.prompt }
+
     func send(_ prompt: String) {
-        guard !isRunning, let folder else { return }
-        lastPrompt = prompt
-        startedAt = Date()
-        tried = []
-        start(prompt, in: folder)
+        guard !isRunning, question == nil, let folder else { return }
+        admit(Job(prompt: prompt, folder: folder))
     }
 
-    private func start(_ prompt: String, in folder: URL) {
-        let account = session?.account ?? usage.accounts.first { $0.id == accountID } ?? usage.best(excluding: tried)
+    /// The user trusts the folder. The files are checked once more, so what runs is what was asked about.
+    func trustAndRun() {
+        guard let question, var job = waiting else { return }
+        job.once = trust.accept(question)
+        decline()
+        admit(job)
+    }
+
+    func decline() { question = nil; waiting = nil }
+
+    private func ask(_ next: TrustQuestion, for job: Job) { waiting = job; question = next }
+
+    private func admit(_ job: Job) {
+        guard !checking else { return }
+        checking = true
+        Task {
+            let check = await trust.check(job.folder, once: job.once)
+            checking = false
+            guard !isRunning, job.folder == folder else { return }
+            switch check {
+            case .ask(let question): ask(question, for: job)
+            case .missing: phase = .finished(Self.missing, ok: false)
+            case .run:
+                lastPrompt = job.prompt
+                startedAt = Date()
+                start(job)
+            }
+        }
+    }
+
+    private static let missing = "Margin cannot open this folder."
+
+    private func start(_ job: Job) {
+        self.job = job
+        let account = session?.account ?? usage.accounts.first { $0.id == accountID } ?? usage.best(excluding: job.tried)
         guard let account else {
             phase = .finished(usage.accounts.isEmpty ? "No AI account found. Sign in to Claude Code or Codex first." : "Every account is at its limit.", ok: false)
             return
@@ -126,14 +179,25 @@ final class AgentRunner: ObservableObject {
                 phase = .finished("\(product) is not installed.", ok: false)
                 return
             }
-            launch(tool, Runner.arguments(for: account.provider, access: access, resume: session?.id), environment: environment, prompt: prompt, folder: folder, account: account, run: id)
+            // Right before every launch, also on another account: the files may have changed since.
+            let check = await trust.check(job.folder, once: job.once)
+            guard id == run, isRunning else { return }
+            switch check {
+            case .run(let pass):
+                launch(tool, Runner.arguments(for: account.provider, access: access, resume: session?.id), environment: environment, prompt: job.prompt, pass: pass, account: account, run: id)
+            case .missing: phase = .finished(Self.missing, ok: false)
+            case .ask(let question):
+                phase = .idle
+                ask(question, for: job)
+                onAsk?(question)
+            }
         }
     }
 
-    private func launch(_ tool: String, _ arguments: [String], environment: [String: String], prompt: String, folder: URL, account: AccountUsage, run id: UUID) {
+    private func launch(_ tool: String, _ arguments: [String], environment: [String: String], prompt: String, pass: TrustPass, account: AccountUsage, run id: UUID) {
         let process: Subprocess
         do {
-            process = try Subprocess.spawn(tool, arguments, environment: environment, directory: folder.path, input: true, errors: true)
+            process = try Subprocess.spawn(tool, arguments, environment: environment, directory: pass.folder, input: true, errors: true)
         } catch { phase = .finished("\(error)", ok: false); return }
         self.process = process
         if let input = process.input {
@@ -178,11 +242,11 @@ final class AgentRunner: ObservableObject {
     private func finish(_ text: String, ok: Bool, account: AccountUsage) {
         process = nil
         // On Auto, a login that expired or ran out hands the job to the next account.
-        if !ok, accountID == nil, AgentStream.isAccountProblem(text), let folder {
-            tried.insert(account.id)
-            if usage.best(excluding: tried) != nil {
+        if !ok, accountID == nil, AgentStream.isAccountProblem(text), var job {
+            job.tried.insert(account.id)
+            if usage.best(excluding: job.tried) != nil {
                 session = nil
-                return start(lastPrompt, in: folder)
+                return start(job)
             }
         }
         let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)

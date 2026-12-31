@@ -156,6 +156,11 @@ final class Nav: NSObject, ObservableObject {
     private var demoSelect = isDemo ? ProcessInfo.processInfo.environment["MARGIN_SELECT"].flatMap(Int.init) : nil
 
     static let addID = "tasks:add"
+    /// Rows whose id starts with this belong to a question: buttons side by side, and a held key never answers.
+    static let choice = "choice:"
+    /// A row to select as soon as it is on screen.
+    private var wanted: String?
+    private var choosing: Bool { selection.selected?.hasPrefix(Self.choice) == true }
 
     var selectedSection: String? { selection.current?.section }
 
@@ -171,8 +176,16 @@ final class Nav: NSObject, ObservableObject {
         let next = ordered.map { SelectionRow($0.id, section: $0.section, parent: $0.parent) }
         guard next != selection.rows || demoSelect != nil else { return }
         selection.update(next)
+        if let id = wanted, next.contains(where: { $0.id == id }) { selection.select(id); wanted = nil }
         if let index = demoSelect, next.indices.contains(index) { selection.select(next[index].id); demoSelect = nil }
         publish()
+    }
+
+    /// Hands the keyboard to a question that is about to show.
+    func ask(_ id: String) {
+        window?.makeFirstResponder(nil)
+        wanted = id
+        if selection.rows.contains(where: { $0.id == id }) { wanted = nil; select(id) }
     }
 
     func select(_ id: String?) { selection.select(id); publish() }
@@ -184,6 +197,7 @@ final class Nav: NSObject, ObservableObject {
     /// The panel closed: nothing is selected next time.
     func reset() {
         selection.clear(); publish()
+        wanted = nil
         hide()
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
@@ -216,7 +230,7 @@ final class Nav: NSObject, ObservableObject {
         let code = Int(event.keyCode)
 
         if code == Key.escape {
-            if editing { window.makeFirstResponder(nil) } else { model?.close() }
+            if editing { window.makeFirstResponder(nil) } else if model?.agent.question != nil { model?.agent.decline() } else { model?.close() }
             return true
         }
         if editing {
@@ -237,6 +251,16 @@ final class Nav: NSObject, ObservableObject {
             return true
         }
 
+        if choosing {
+            switch code {
+            case Key.return, Key.enter, Key.space:
+                if !event.isARepeat, let id = selection.selected { handlers[id]?.primary?() }
+                return true
+            case Key.right: selection.next(); land(); return true
+            case Key.left: selection.previous(); land(); return true
+            default: break
+            }
+        }
         switch code {
         case Key.down: selection.next(); land()
         case Key.up: selection.previous(); land()

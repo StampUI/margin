@@ -33,6 +33,7 @@ JSON files in `~/Library/Application Support/Margin` (folder mode 700):
 | `account-names.json` | Names you gave your accounts |
 | `drafts.json` | Text you parked, until you use or delete it. Once put back it goes after an hour |
 | `reminders.json` | Which task belongs to which reminder. Only if you turn on the Reminders sync |
+| `trusted-folders.json` | Folders you let an agent run in, with the paths and hashes of their agent settings. Forget them in settings |
 
 If a file cannot be read, Margin moves it aside as `<name>.unreadable-<time>` in the same folder instead of overwriting it.
 
@@ -43,6 +44,7 @@ Settings are in the app's normal macOS preferences (`com.stampui.margin`).
 - **Apple Calendar and Reminders**, only if you allow it. Used to fill Today. If you turn on the Reminders sync, your task titles and days are written to a list named Margin, which iCloud may sync to your other devices.
 - **Running Claude Code sessions**, by asking `claude agents --json`: the folder and whether it waits for you. Nothing is stored.
 - **Other tools' folders**: `~/.claude*/.claude.json` (account email, plan, recent folders and the quota the CLI writes), `~/.claude*/projects` and `~/.codex*/sessions` (counted per hour for the Agents view).
+- **Agent settings in the folder of a job**: `.claude`, `.codex` and `.mcp.json` files there and in the folders above, when you send a job, to ask before they can run commands. Only hashes are stored.
 - **Which apps use the microphone**, to blur the panel during a call. Only the app names, never the sound. Nothing is stored. Turn it off in settings.
 - **The clipboard**, only when you park text or put it back. Margin moves the text through it and restores what was there. Never in the background.
 - **The front app**, counted when you switch apps, for the Apps view. Time after 2 minutes without input, or with the screen locked, is not counted.
