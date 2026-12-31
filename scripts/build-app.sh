@@ -11,6 +11,8 @@
 # Environment:
 #   MARGIN_SIGN_IDENTITY  codesign identity to use (overrides auto detection)
 #   MARGIN_REQUIRE_DEVELOPER_ID=1  fail unless a Developer ID identity is used
+#   MARGIN_UPDATES=1      let the app update itself from the GitHub releases. Set by release.sh only,
+#                         so a copy you build is never replaced by ours
 set -euo pipefail
 
 PRODUCT="Margin"
@@ -35,7 +37,8 @@ done
 cd "$ROOT"
 
 echo "==> Building $PRODUCT $VERSION ($BUILD)"
-build_args=(-c release --product "$PRODUCT")
+# Sparkle is a public download. Without this, SwiftPM asks for your GitHub password in the keychain.
+build_args=(-c release --product "$PRODUCT" --disable-keychain)
 if [[ $universal -eq 1 ]]; then
   build_args+=(--arch arm64 --arch x86_64)
 fi
@@ -51,12 +54,29 @@ cp "$binary" "$APP/Contents/MacOS/$PRODUCT"
 cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$APP/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD" "$APP/Contents/Info.plist"
+if [[ "${MARGIN_UPDATES:-0}" == 1 ]]; then
+  # The public half of the key that signs updates. The app installs nothing that is not signed with it.
+  /usr/libexec/PlistBuddy \
+    -c "Add :SUFeedURL string ${MARGIN_FEED_URL:-https://github.com/StampUI/margin/releases/latest/download/appcast.xml}" \
+    -c "Add :SUPublicEDKey string $(tr -d '[:space:]' < "$ROOT/packaging/sparkle.pub")" \
+    -c "Add :SUEnableAutomaticChecks bool true" \
+    -c "Add :SUVerifyUpdateBeforeExtraction bool true" \
+    "$APP/Contents/Info.plist"
+fi
 # Made by scripts/make-icon.sh.
 cp "$ROOT/Resources/AppIcon.icns" "$ROOT/Resources/Assets.car" "$APP/Contents/Resources/"
 # Copy SwiftPM resource bundles, if any target declares resources.
 for bundle in "$bin_dir"/*.bundle; do
   [[ -e "$bundle" ]] && cp -R "$bundle" "$APP/Contents/Resources/"
 done
+# Sparkle installs updates. Its XPC services are for sandboxed apps only, so they stay out.
+mkdir -p "$APP/Contents/Frameworks"
+sparkle="$APP/Contents/Frameworks/Sparkle.framework"
+ditto "$bin_dir/Sparkle.framework" "$sparkle"
+rm -rf "$sparkle/XPCServices" "$sparkle/Versions/B/XPCServices" \
+  "$sparkle/Headers" "$sparkle/PrivateHeaders" "$sparkle/Modules" \
+  "$sparkle/Versions/B/Headers" "$sparkle/Versions/B/PrivateHeaders" "$sparkle/Versions/B/Modules"
+cp "$ROOT/packaging/Sparkle-LICENSE.txt" "$APP/Contents/Resources/"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 plutil -lint "$APP/Contents/Info.plist" >/dev/null
 
@@ -77,14 +97,18 @@ if [[ "${MARGIN_REQUIRE_DEVELOPER_ID:-0}" == 1 && "$identity" != "Developer ID A
 fi
 
 echo "==> Signing with: $identity"
-sign_args=(--force --options runtime --entitlements "$ROOT/Resources/Margin.entitlements" --sign "$identity")
+sign_args=(--force --options runtime --sign "$identity")
 if [[ "$identity" == "Developer ID Application:"* ]]; then
   sign_args+=(--timestamp)
 else
   sign_args+=(--timestamp=none)
 fi
-codesign "${sign_args[@]}" "$APP"
-codesign --verify --strict --verbose=2 "$APP"
+# From the inside out: helpers, framework, app.
+for part in "$sparkle/Versions/B/Autoupdate" "$sparkle/Versions/B/Updater.app" "$sparkle"; do
+  codesign "${sign_args[@]}" "$part"
+done
+codesign "${sign_args[@]}" --entitlements "$ROOT/Resources/Margin.entitlements" "$APP"
+codesign --verify --strict --deep --verbose=2 "$APP"
 echo "==> Built $APP"
 
 if [[ $install -eq 1 ]]; then

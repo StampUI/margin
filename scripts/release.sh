@@ -12,6 +12,8 @@
 #   MARGIN_NOTARY_PROFILE  notarytool keychain profile. Without it the build is signed but
 #                          not notarised, and named -unnotarised. One time setup:
 #                          xcrun notarytool store-credentials margin-notary --apple-id <id> --team-id <team>
+#   MARGIN_SPARKLE_KEY     private key file that signs updates (default: ~/.margin-signing/sparkle.key).
+#                          A full release needs it. Lose it, and installed copies cannot update any more
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -25,7 +27,7 @@ for arg in "$@"; do
   case "$arg" in
     --dry-run) dry_run=1 ;;
     --allow-unsigned) allow_unsigned=1 ;;
-    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
     *) echo "Unknown option: $arg" >&2; exit 2 ;;
   esac
 done
@@ -94,6 +96,11 @@ else
   ok "Notary profile: $profile"
 fi
 
+sparkle_key="${MARGIN_SPARKLE_KEY:-$HOME/.margin-signing/sparkle.key}"
+if [[ $mode == full ]]; then
+  if [[ -f "$sparkle_key" ]]; then ok "Update key found"; else problem "No update key at $sparkle_key"; fi
+fi
+
 case "$mode" in
   unsigned) DMG="$DIST/Margin-$VERSION-unsigned.dmg" ;;
   unnotarised) DMG="$DIST/Margin-$VERSION-unnotarised.dmg" ;;
@@ -124,7 +131,8 @@ fi
 if [[ $mode == unsigned ]]; then
   MARGIN_SIGN_IDENTITY="-" "$ROOT/scripts/build-app.sh" --universal
 else
-  MARGIN_SIGN_IDENTITY="$identity" MARGIN_REQUIRE_DEVELOPER_ID=1 "$ROOT/scripts/build-app.sh" --universal
+  updates=0; [[ $mode == full ]] && updates=1
+  MARGIN_SIGN_IDENTITY="$identity" MARGIN_REQUIRE_DEVELOPER_ID=1 MARGIN_UPDATES=$updates "$ROOT/scripts/build-app.sh" --universal
 fi
 
 # Notarise a file and print the notary log if Apple does not accept it.
@@ -192,13 +200,22 @@ fi
 sha="$(shasum -a 256 "$DMG" | awk '{print $1}')"
 echo "$sha  $(basename "$DMG")" > "$DMG.sha256"
 
+if [[ $mode == full ]]; then
+  step "Signing the update"
+  python3 "$ROOT/scripts/appcast.py" "$DMG" "$APP" "$sparkle_key" "$DIST/appcast.xml"
+fi
+
 step "Done: ${DMG#"$ROOT"/} ($mode)"
 echo "SHA-256: $sha"
 echo
 echo "For packaging/homebrew/margin.rb:"
 echo "  version \"$VERSION\""
 echo "  sha256 \"$sha\""
-if [[ $mode != full ]]; then
+if [[ $mode == full ]]; then
+  echo
+  echo "Upload to the GitHub release v$VERSION: Margin.dmg (a copy), $(basename "$DMG"), its .sha256 and appcast.xml."
+  echo "Installed copies see the update once that release is marked as latest."
+else
   echo
   echo "This build is $mode. Do not publish it as the cask download."
 fi

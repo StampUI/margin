@@ -6,6 +6,7 @@ struct SettingsView: View {
     @ObservedObject var preferences = Preferences.shared
     @ObservedObject var model: AppModel
     @ObservedObject private var hotKeys = HotKeyStatus.shared
+    @ObservedObject private var updates = Updates.shared
     @State private var trusted = ClockTrigger.isTrusted
     @State private var login = LoginItem.status
     @State private var confirmClear = false
@@ -91,6 +92,15 @@ struct SettingsView: View {
                 LabeledContent("Your data") {
                     Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([Disk.folder]) }
                     Button("Clear activity") { confirmClear = true }
+                }
+            }
+            if updates.available {
+                Section("Updates") {
+                    Toggle(isOn: $updates.automatic) {
+                        Text("Check for updates")
+                        Text("Once a day, on GitHub. You decide when to install.")
+                    }
+                    LabeledContent("Margin \(AppInfo.version)") { Button("Check now") { updates.check() } }
                 }
             }
             Section("Keys") {

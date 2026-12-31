@@ -120,6 +120,8 @@ enum Snapshot {
         }
         // MARGIN_PROBLEM=1 shows the line Margin draws when it cannot save or read a file.
         if ProcessInfo.processInfo.environment["MARGIN_PROBLEM"] == "1" { DiskStatus.shared.problem = "Margin could not save your tasks. Is the disk full?" }
+        // MARGIN_UPDATE=0.2.0 shows the line for a new version.
+        if let version = ProcessInfo.processInfo.environment["MARGIN_UPDATE"] { Updates.shared.show(demo: version) }
         // MARGIN_THEME=light draws the light panel.
         let light = ProcessInfo.processInfo.environment["MARGIN_THEME"] == "light"
         window.appearance = NSAppearance(named: light ? .aqua : .darkAqua)

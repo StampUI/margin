@@ -56,7 +56,11 @@ The download is signed and notarized: Apple scanned it for malware, and macOS ch
 
 ### How do I update it?
 
-Download it again and replace the one in Applications. Your tasks and settings stay. If you built it yourself, run `git pull` and the script again. macOS may then ask for Accessibility again: remove Margin from the Accessibility list and add it back.
+Margin does it with you. Once a day it looks for a new version, and the panel shows one line when there is one. You see what is new and decide when to install. To look right now, open settings and press Check now. Your tasks and settings stay.
+
+Version 0.1.0 could not do this yet. If you still have it, [download Margin](https://github.com/StampUI/margin/releases/latest/download/Margin.dmg) once more and replace the one in Applications.
+
+If you built it yourself, run `git pull` and the script again. macOS may then ask for Accessibility again: remove Margin from the Accessibility list and add it back.
 
 ## Permissions
 
@@ -83,7 +87,7 @@ Open System Settings, Privacy & Security, Accessibility, and check that Margin i
 
 ### Does Margin send my data anywhere?
 
-Margin itself makes no network requests. It has no server, no analytics and no account. To read your AI limits it starts the `claude`, `codex` and `agy` tools you installed, and those talk to their own makers under your own login.
+No. It has no server, no analytics and no account. Its only network request is a look at GitHub once a day for a new version, which sends nothing about you. You can turn it off in settings. To read your AI limits it starts the `claude`, `codex` and `agy` tools you installed, and those talk to their own makers under your own login.
 
 ### What does it read on my Mac?
 

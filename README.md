@@ -49,7 +49,13 @@ Sections can be hidden and reordered. The panel follows the light or dark appear
 2. Open it and drag Margin to Applications.
 3. Start Margin. It asks for each permission on its own, and you can skip all of them.
 
-It needs macOS 14 or later, on Apple silicon or Intel. To update, download it again and replace the old one.
+Or with Homebrew:
+
+```sh
+brew install --cask stampui/tap/margin
+```
+
+It needs macOS 14 or later, on Apple silicon or Intel. Margin looks for a new version once a day and lets you decide when to install it. You can turn that off in settings.
 
 ### Build from source
 
@@ -155,6 +161,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 [MIT](LICENSE)
 
 The license covers the code, not the brand. The names Margin and StampUI and their logos are ours. If you publish your own version, give it another name and logo. You may say it is based on Margin.
+
+Updates are installed by [Sparkle](https://sparkle-project.org), under [its own license](packaging/Sparkle-LICENSE.txt).
 
 ---
 

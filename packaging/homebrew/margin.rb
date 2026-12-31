@@ -12,7 +12,8 @@ cask "margin" do
     strategy :github_latest
   end
 
-  depends_on macos: ">= :sonoma"
+  auto_updates true
+  depends_on macos: :sonoma
 
   app "Margin.app"
 

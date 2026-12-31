@@ -65,6 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             if !appDefaults.bool(forKey: "welcomed") { showWelcome() }
         }
         if !first { model.usage.refresh() }
+        Updates.shared.start()
     }
 
     /// A new day, a new time zone or a wake from sleep: what the panel says about "today" is stale.
@@ -187,6 +188,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         let menu = NSMenu()
         menu.addItem(withTitle: "Open Margin", action: #selector(openPanel), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: ",").target = self
+        if Updates.shared.available { menu.addItem(withTitle: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "").target = self }
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Margin", action: #selector(NSApplication.terminate), keyEquivalent: "q")
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.maxY + 4), in: button)
@@ -212,6 +214,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     @objc private func openPanel() { panel.open() }
+
+    @objc private func checkForUpdates() { Updates.shared.check() }
 
     @objc private func showSettings() {
         panel.close()

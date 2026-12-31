@@ -4,7 +4,9 @@ Margin has no account, no server, no analytics and no telemetry.
 
 ## Network
 
-Margin's own process makes no network requests. It does start command line tools you installed yourself, and those talk to their own vendors under your own login:
+Margin's own process makes one kind of network request: once a day it reads a small file from its GitHub releases to see if there is a new version, and downloads it from there if you choose to install it. It sends nothing about you or your Mac beyond what any download shows GitHub: your IP address, and Margin's name and version. Turn it off in settings under Updates. A copy you built yourself never does this.
+
+It also starts command line tools you installed yourself, and those talk to their own vendors under your own login:
 
 | Tool | What Margin asks | How often |
 | --- | --- | --- |

@@ -32,7 +32,7 @@ You can use them together. Margin and a menu bar calendar do not get in each oth
 
 ## Where Margin is weaker
 
-- It is new, and it does not update itself yet. You download a new version by hand.
+- It is new. Expect rough edges, and an update now and then.
 - It has no month view and cannot create events.
 - It is for the Mac only. On the iPhone you get a Reminders list, not an app.
 - It cannot share tasks with a team.
@@ -43,6 +43,6 @@ You can use them together. Margin and a menu bar calendar do not get in each oth
 - In the evening the panel says what you got done and [moves the rest to tomorrow](/end-of-day).
 - It shows [what is left of your AI limits](/ai-quota), and when a Claude Code session is waiting for you.
 - It blurs itself during calls.
-- Its own process makes no network requests.
+- Its only network request is a daily look for a new version. You can turn it off.
 
 Something here is wrong or out of date? [Tell us](https://github.com/StampUI/margin/issues/new) and we will fix it.

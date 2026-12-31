@@ -4,9 +4,17 @@ All notable changes go here. The format follows [Keep a Changelog](https://keepa
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-31
+
 ### Added
 
+- Margin updates itself. Once a day it looks on GitHub for a new version, and the panel says so in one line. You see what is new and decide when to install. Settings has a switch. A copy you built yourself does not check.
+- Install with Homebrew: `brew install --cask stampui/tap/margin`.
 - The composer asks before the first job in a folder you have not trusted, and names the hooks, MCP servers or plugins it finds there. It asks again when they change. Settings lists the trusted folders, so you can forget them.
+
+### Changed
+
+- If you have 0.1.0, download this version by hand once. From here on, updates arrive in the app.
 
 ## [0.1.0] - 2026-12-31
 
@@ -33,5 +41,6 @@ First version.
 - Optional sync with an Apple Reminders list, for iPhone.
 - Sections can be hidden and reordered.
 
-[Unreleased]: https://github.com/StampUI/margin/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/StampUI/margin/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/StampUI/margin/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/StampUI/margin/releases/tag/v0.1.0

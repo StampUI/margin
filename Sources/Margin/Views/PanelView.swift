@@ -5,6 +5,7 @@ struct PanelView: View {
     @ObservedObject var model: AppModel
     @ObservedObject var preferences = Preferences.shared
     @ObservedObject private var disk = DiskStatus.shared
+    @ObservedObject private var updates = Updates.shared
     @ObservedObject private var nav = Nav.shared
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.colorSchemeContrast) private var contrast
@@ -16,6 +17,7 @@ struct PanelView: View {
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 18) {
                         if let problem = disk.problem { DiskProblem(text: problem).navSection("disk") }
+                        if let version = updates.ready { UpdateReady(version: version) { model.close(); updates.check() }.navSection("update") }
                         SummaryView(model: model, tasks: model.tasks, calendar: model.calendar, focus: model.focus).arrive(0)
                             .overlay(alignment: .topTrailing) { summaryKeys }
                             .navSection("summary")
@@ -89,6 +91,26 @@ struct PanelClock: TimelineSchedule {
             defer { next = next.addingTimeInterval(60) }
             return next
         }
+    }
+}
+
+/// A newer Margin, in one line. "See what is new" opens the window with the notes and Install.
+private struct UpdateReady: View {
+    var version: String
+    var open: () -> Void
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "arrow.down.circle.fill").font(.system(size: 11, weight: .semibold)).foregroundStyle(Ink.secondary)
+            Text("Margin \(version) is ready").foregroundStyle(Ink.secondary).lineLimit(1)
+            Spacer(minLength: 6)
+            Button(action: open) {
+                Text("See what is new").font(.system(size: 11.5, weight: .medium)).foregroundStyle(Ink.primary).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+        }
+        .font(.system(size: 11.5)).padding(.horizontal, 8)
+        .accessibilityElement(children: .combine)
+        .padding(.vertical, 4).hoverRow().padding(.vertical, -4)
+        .navRow("update:ready", primary: open, actions: [NavAction(title: "See what is new", key: nil, run: open)])
     }
 }
 

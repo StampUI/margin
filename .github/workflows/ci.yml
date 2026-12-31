@@ -61,7 +61,8 @@ jobs:
         run: scripts/build-app.sh
       - name: Check bundle
         run: |
-          codesign --verify --strict --verbose=2 dist/Margin.app
+          codesign --verify --strict --deep --verbose=2 dist/Margin.app
+          test -x dist/Margin.app/Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate
           plutil -lint dist/Margin.app/Contents/Info.plist
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' dist/Margin.app/Contents/Info.plist)" = "$(cat VERSION)"
       - name: Check scripts
