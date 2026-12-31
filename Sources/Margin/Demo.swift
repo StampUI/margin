@@ -46,7 +46,8 @@ enum Demo {
             UsageWindow(label: "5h", used: 0.9, resetsAt: at(42)), UsageWindow(label: "Week", used: 0.3, resetsAt: at(8_000))], readAt: now),
     ]
 
-    static let events: [AgendaItem] = [
+    /// With MARGIN_DAYCLOSE=1 the day's meetings are over, and Margin drops meetings that have ended.
+    static let events: [AgendaItem] = ProcessInfo.processInfo.environment["MARGIN_DAYCLOSE"] == "1" ? [] : [
         AgendaItem(id: "a", title: "Design review", start: at(9), end: at(39), color: .systemPurple, link: URL(string: "https://meet.google.com/abc")),
         AgendaItem(id: "b", title: "Call with Halo", start: at(75), end: at(105), color: .systemOrange),
     ]

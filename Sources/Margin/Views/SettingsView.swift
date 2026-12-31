@@ -63,6 +63,7 @@ struct SettingsView: View {
                     Text("Sync tasks with Apple Reminders")
                     Text("Uses a list named Margin. Steps stay on this Mac.")
                 }
+                SyncProblem(bridge: model.reminders)
             }
             Section("Park text") {
                 Picker(selection: $preferences.parkShortcut) { ForEach(ParkShortcut.allCases) { Text($0.rawValue).tag($0) } } label: {
@@ -128,5 +129,13 @@ struct SettingsView: View {
     private func move(_ section: PanelSection, _ offset: Int) {
         guard let index = preferences.order.firstIndex(of: section), preferences.order.indices.contains(index + offset) else { return }
         preferences.order.swapAt(index, index + offset)
+    }
+}
+
+/// The last Reminders sync problem, in the bridge's own words. Nothing when sync is fine.
+private struct SyncProblem: View {
+    @ObservedObject var bridge: RemindersBridge
+    var body: some View {
+        if let problem = bridge.problem { Text(problem).font(.callout).foregroundStyle(.secondary) }
     }
 }

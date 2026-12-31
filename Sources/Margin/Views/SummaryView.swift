@@ -148,5 +148,6 @@ struct TrustCard: View {
             }.buttonStyle(.plain)
         }
         .padding(10).glass(12).padding(.horizontal, 4)
+        .navRow("trust:allow", primary: { ClockTrigger.askForTrust() })
     }
 }
