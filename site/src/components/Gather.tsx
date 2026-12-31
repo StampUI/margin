@@ -242,7 +242,7 @@ function Line({ style, still }: { style?: React.ComponentProps<typeof motion.h2>
 
 function Atmosphere({ dim, glow, tx, ty }: { dim?: MotionValue<number>; glow?: MotionValue<number> | number; tx: number; ty: number }) {
   return (
-    <div aria-hidden className="absolute inset-0">
+    <div aria-hidden className="absolute inset-0 bg-[#0b1829]">
       <motion.div className="gather-light absolute inset-0" style={dim ? { opacity: dim } : undefined} />
       <motion.div className="gather-clock-glow" style={{ left: tx, top: ty, opacity: glow }} />
       <div className="grain absolute inset-0" />
@@ -292,7 +292,8 @@ function Pinned() {
       const [a, b] = spanOf(i);
       g += ease(clamp01((v - a - (b - a) * 0.7) / ((b - a) * 0.5)));
     }
-    return 0.25 + (g / N) * 0.75;
+    // dark until the pin starts, or the glow would draw the section's edge
+    return ease(clamp01(v / 0.05)) * 0.25 + (g / N) * 0.75;
   });
   const dim = useTransform(p, [0, START + N * STEP + 0.1], [1, 0.55]);
   const end = START + (N - 1) * STEP + FLIGHT;

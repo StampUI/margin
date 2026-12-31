@@ -50,9 +50,9 @@ void main(){
   float band = exp(-pow((uv.y - 0.55) * 3.0, 2.0)) * exp(-pow((uv.x - bx) * 1.5, 2.0));
   col *= 1.0 - 0.22 * band;
 
-  // dissolve into deep navy; the next section carries on from this colour
-  float fade = smoothstep(-0.04, 0.42, uv.y);
-  col = mix(vec3(0.031, 0.059, 0.102), col, fade * fade * (3.0 - 2.0 * fade));
+  // settle into one flat blue (--seam in globals.css); the next section starts from exactly this colour
+  float fade = smoothstep(0.02, 0.5, uv.y);
+  col = mix(vec3(0.0431, 0.0941, 0.1608), col, fade);
   gl_FragColor = vec4(col, 1.0);
 }`;
 
@@ -155,4 +155,4 @@ export function Shader({ className = "" }: { className?: string }) {
 
 /** What shows before WebGL starts, or instead of it. */
 export const sceneFallback =
-  "radial-gradient(120% 70% at 50% 0%, #3d6b98 0%, #1b3b60 38%, #0b1a2c 70%, #080f1a 100%)";
+  "radial-gradient(120% 70% at 50% 0%, #3d6b98 0%, #1b3b60 38%, #0b1a2c 70%, #0b1829 98%)";
