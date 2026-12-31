@@ -100,8 +100,7 @@ struct AgentView: View {
     }
 
     private func answer(_ text: String) -> some View {
-        let rich = (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text)
-        return Text(rich).font(.system(size: 12.5)).lineSpacing(2).foregroundStyle(Ink.primary).textSelection(.enabled)
+        Text(AgentStream.answer(text)).font(.system(size: 12.5)).lineSpacing(2).foregroundStyle(Ink.primary).textSelection(.enabled)
     }
 
     private var folderMenu: some View {

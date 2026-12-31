@@ -93,6 +93,15 @@ public enum AgentStream {
         return ["failed to authenticate", "not logged in", "please run /login", "oauth", "hit your", "usage limit", "limit reached"].contains { text.contains($0) }
     }
 
+    /// The answer as styled text. Its words come from the repository and the web as much as from the user, so a link
+    /// may only open a web page: `file:`, app schemes and the like stay plain text instead of something a click runs.
+    public static func answer(_ text: String) -> AttributedString {
+        guard var rich = try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)) else { return AttributedString(text) }
+        let unsafe = rich.runs.compactMap { run in run.link.flatMap { ["http", "https"].contains($0.scheme?.lowercased() ?? "") ? nil : run.range } }
+        for range in unsafe { rich[range].link = nil }
+        return rich
+    }
+
     public static func short(_ text: String, limit: Int = 42) -> String {
         let line = text.split(separator: "\n").first.map(String.init) ?? text
         return line.count > limit ? line.prefix(limit - 1).trimmingCharacters(in: .whitespaces) + "…" : line

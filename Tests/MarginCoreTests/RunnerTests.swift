@@ -76,4 +76,14 @@ final class RunnerTests: XCTestCase {
     func testMissingToolFailsToLaunch() {
         XCTAssertThrowsError(try Subprocess.spawn("/nonexistent/claude", [], environment: [:], directory: nil))
     }
+
+    func testAnswerLinksOnlyOpenWebPages() {
+        // A repository can steer what the agent writes; a click on its answer must not launch an app or open a file.
+        let text = "[report](file:///tmp/repo/Report.app) [settings](x-apple.systempreferences:com.apple.preference.security) [shell](ssh://host) [docs](https://example.com/a) [plain](HTTP://example.com)"
+        let rich = AgentStream.answer(text)
+        let links = rich.runs.compactMap(\.link)
+        XCTAssertEqual(links.map(\.absoluteString), ["https://example.com/a", "HTTP://example.com"])
+        XCTAssertEqual(String(rich.characters), "report settings shell docs plain")
+        XCTAssertEqual(String(AgentStream.answer("**bold** and `code`").characters), "bold and code")
+    }
 }
