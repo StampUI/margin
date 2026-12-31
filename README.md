@@ -23,6 +23,7 @@ Clicking the menu bar clock normally opens Notification Center. Margin opens a g
 <img src=".github/assets/panel.jpg" align="right" width="320" alt="The Margin panel">
 
 - **Summary.** One sentence: meetings and tasks for today.
+- **Day close.** From 17:00, once no meetings are left, the sentence becomes the day's result: tasks closed, focus time and agent steps. Below it, one action moves the open tasks due today or earlier to tomorrow.
 - **Tasks.** A big task stays one line. Its steps open with the chevron. The ring fills as steps get done.
 - **Resurfacing.** Overdue and due-today tasks first. A big task rises early, when it has a step for every working day that is left. Then one task you have not touched for 7+ days, with an age label like `12d`. Forgotten tasks take turns, three days each.
 - **Waiting.** Type `waiting Ada: logo feedback friday` and the task leaves the list until Friday, then asks you to follow up.
@@ -30,14 +31,15 @@ Clicking the menu bar clock normally opens Notification Center. Margin opens a g
 - **Park what you are typing.** Halfway through a prompt and something else has to go first? Press Option+Shift+X. The text leaves the field and waits in Margin. Press it again in an empty field and it is back. Your clipboard stays as it was.
 - **Agents waiting for you.** When a Claude Code session in any app stops to ask something, its folder shows on top of the panel and the menu bar icon turns orange. Click it to go there.
 - **Focus timer** on right-click, 25 minutes by default. Undo with Cmd+Z.
-- **Today.** Apple Calendar events and due Apple Reminders. A Join button for Zoom, Meet, Teams and Webex links. After the day ends, tomorrow.
+- **Today.** Apple Calendar events and due Apple Reminders. A Join button for Zoom, Meet, Teams and Webex links, or Cmd+J. After the day ends, tomorrow.
+- **Meeting ring.** In the 15 minutes before a meeting, a thin ring fills around the Margin icon in the menu bar. It closes in green when the meeting starts, then goes away. No text, no blinking. An agent waiting for you (orange) comes first.
 - **Light.** The glass is lit from inside and follows the time of day.
-- **AI accounts.** Every signed-in Claude Code account, Codex and Antigravity, with quota left and reset time. If the 5-hour quota will run out early at your current pace, it says when.
+- **AI accounts.** Every signed-in Claude Code account, Codex and Antigravity, with quota left and reset time. A brighter tick on the bar shows where an even pace would be now. If a quota (5-hour, daily or weekly) will run out early at your current pace, it says when. Readings older than 30 minutes are dimmed.
 - **On your iPhone.** Optional. Keeps your tasks in an Apple Reminders list named Margin, so you can add one with Siri. No server.
 - **Activity.** 7 days by 24 hours. Apps (time in front, local only) or Agents (Claude Code and Codex steps per hour). The week before you installed it comes from macOS's own display log, so it is never empty.
 - **Composer.** Pick a folder, an account and an access level, type a small job. You see live status, then the answer.
 
-Sections can be hidden and reordered. The panel follows the light or dark appearance of your Mac, or keeps the one you pick.
+Sections can be hidden and reordered. The panel follows the light or dark appearance of your Mac, or keeps the one you pick. Everything in it works from the keyboard, see [Shortcuts](#shortcuts).
 
 <br clear="right">
 
@@ -92,7 +94,7 @@ Quota shows as 28 thin ticks, with the reset time. Margin asks each vendor's own
 
 ## Permissions
 
-On first launch, one window asks for these, one after another. It also turns on **Open at login**, with the switch right there.
+On first launch, one window explains the clock click and the two shortcuts. Each permission below has its own **Allow** button, and none is needed to start. The same window has an **Open at login** switch, on by default and applied when you click Start.
 
 | Permission | Why | Optional |
 | --- | --- | --- |
@@ -107,10 +109,30 @@ On first launch, one window asks for these, one after another. It also turns on 
 | --- | --- |
 | Click the clock | Open the panel |
 | Shift-click the clock | Open Notification Center |
-| Option+Shift+X | Park what you are typing, in any app. In an empty field, put it back |
-| Cmd+B | Blur everything, or show it again |
-| Cmd+N, Cmd+Z, Cmd+P, Esc | Add a task, undo, keep the panel open, close |
 | Option+Shift+Space | Open or close the panel (can be changed or turned off in settings) |
+| Option+Shift+X | Park what you are typing, in any app. In an empty field, put it back |
+
+Inside the open panel:
+
+| Keys | Action |
+| --- | --- |
+| Hold Cmd | Show the keys for what you see |
+| Cmd+N | Add a task |
+| Cmd+J | Join the next meeting that has a link |
+| Cmd+B | Blur everything, or show it again |
+| Cmd+P | Keep the panel open |
+| Cmd+Z | Undo the last task change, or bring back deleted parked text. In a text field, undo typing |
+| Cmd+, | Settings |
+| Cmd+W, Esc | Close. Esc ends typing first |
+| Up, Down, Home, End | Move between rows |
+| Tab, Shift+Tab | Next or previous section |
+| Return | The row's main action: open a task's steps, join a meeting, go to a waiting agent, put back parked text |
+| Ctrl+Return | All actions for the row, as a menu |
+| Space | Complete a task or reminder, tick a step |
+| Right, Left | Show or hide a task's steps |
+| Delete | Delete a task, step or parked text (Cmd+Z brings it back) |
+| F | Start or stop focus on a task |
+| Any letter | Start a new task with it |
 
 ## Privacy
 

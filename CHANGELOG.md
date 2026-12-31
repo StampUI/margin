@@ -20,9 +20,12 @@ First version. Not released yet.
 - Park text: Option+Shift+X puts away what you are typing in any app and brings it back later, without touching the clipboard.
 - Agents waiting for you: Claude Code sessions in any app that stopped to ask.
 - Tasks that wait for someone, big tasks that rise early, and turns for forgotten tasks.
-- An estimate of when the 5-hour quota runs out.
+- An estimate of when a quota runs out (5-hour, daily or weekly), a pace tick on each quota bar, and dimmed readings once they are older than 30 minutes.
+- Meeting ring: in the 15 minutes before a meeting, a thin ring fills around the menu bar icon and closes in green when it starts.
+- Day close: from 17:00 with no meetings left, the summary shows tasks closed, focus time and agent steps, with one action to move what is due to tomorrow.
+- The whole panel works from the keyboard: arrows, Tab between sections, Return, Space, Ctrl+Return for a row's actions, Cmd+J to join the next meeting, and key hints while Cmd is held. VoiceOver labels, and support for Reduce Motion, Reduce Transparency and Increase Contrast.
 - Light and dark appearance, following the Mac by default.
-- A first window that asks for permissions in one go and opens Margin at login.
+- A first window that explains the clock click and the shortcuts, with a separate, optional Allow for each permission and a visible Open at login switch.
 - Optional sync with an Apple Reminders list, for iPhone.
 - Sections can be hidden and reordered.
 

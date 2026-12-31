@@ -11,10 +11,10 @@ Margin's own process makes no network requests. It does start command line tools
 | `claude` | `claude -p "/usage"`, for quota, once per signed-in Claude Code folder | Quota check |
 | `codex` | `codex app-server`, for account and quota | Quota check |
 | `agy` | `agy -p "/usage"`, for quota | Quota check |
-| `claude` | `claude agents --json`, for sessions waiting for you | Every 30 seconds, and when the panel opens. Off in settings |
+| `claude` | `claude agents --json`, for sessions waiting for you | Every 30 seconds while you are at the Mac, every 5 minutes while you are away, and when the panel opens. Off in settings |
 | `claude` or `codex` | The job you typed in the composer | Only when you send one |
 
-A quota check runs every 15 minutes, when you open the panel (at most once every 3 minutes), and after a composer job.
+A quota check runs when you open the panel (if the last one is older than 5 minutes), every 15 minutes for the next 2 hours while you are at the Mac, and after a composer job.
 
 A tool that is not installed is never started. What each tool sends is up to its vendor.
 
@@ -45,7 +45,7 @@ Settings are in the app's normal macOS preferences (`com.stampui.margin`).
 - **Other tools' folders**: `~/.claude*/.claude.json` (account email, plan, recent folders and the quota the CLI writes), `~/.claude*/projects` and `~/.codex*/sessions` (counted per hour for the Agents view).
 - **Which apps use the microphone**, to blur the panel during a call. Only the app names, never the sound. Nothing is stored. Turn it off in settings.
 - **The clipboard**, only when you park text or put it back. Margin moves the text through it and restores what was there. Never in the background.
-- **The front app**, every 15 seconds while you are active, for the Apps view.
+- **The front app**, counted when you switch apps, for the Apps view. Time after 2 minutes without input, or with the screen locked, is not counted.
 - **macOS's power log** (`pmset -g log`), only for the times the display turned on and off, to show the week before you installed Margin.
 
 ## What Margin does not read

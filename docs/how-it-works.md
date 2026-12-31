@@ -9,7 +9,7 @@ Source: [ClockTrigger.swift](../Sources/Margin/ClockTrigger.swift)
 1. **Find the clock.** `CGWindowListCopyWindowInfo` lists on-screen windows. The clock is the rightmost menu bar window (layer 25, at the top of the display) owned by Control Center (`com.apple.controlcenter`).
 2. **Take the click.** With Accessibility granted, a `CGEventTap` on the session watches left mouse down and up. It runs on its own thread, so a busy interface never slows the system's clicks. A mouse down inside the clock rectangle opens the panel and the event is swallowed, along with its matching mouse up. Notification Center never sees it.
 3. **Modified clicks pass through.** If Shift, Option, Control or Command is held, the event is not touched. Shift-click opens Notification Center, and Option-click keeps its macOS meaning (Focus).
-4. **Watchdog.** A timer checks every 2 seconds. If Accessibility was revoked, the tap is stopped so clicks are never stalled. If it was granted, the tap starts. If macOS disables the tap, it is re-enabled while trusted.
+4. **Watchdog.** macOS posts a notification when the Accessibility list changes, and Margin checks again right then, plus once a minute as a backstop. While the first window or Settings is open, or for 3 minutes after Margin asked, it checks every 2 seconds. If Accessibility was revoked, the tap is stopped so clicks are never stalled. If it was granted, the tap starts. If macOS disables the tap, it is re-enabled while trusted.
 5. **Hover.** A global mouse-moved monitor needs no permission. Resting on the clock for 0.18 seconds opens the panel.
 
 The shortcut uses a Carbon hotkey ([HotKey.swift](../Sources/Margin/HotKey.swift)), which needs no permission.
@@ -30,7 +30,7 @@ Margin asks each vendor's own CLI and parses the output. It never opens a token 
 - **Codex.** For each `~/.codex*` folder with an `auth.json` (the file is only checked for existence), Margin starts `codex app-server` with `CODEX_HOME` set and sends `account/read` and `account/rateLimits/read`.
 - **Antigravity.** `agy -p "/usage"`.
 
-Readings refresh every 15 minutes and after a job. If a read fails, the last good reading is kept. A window whose reset time has passed counts as full. **Running out.** Margin keeps the 5-hour readings of the last hours in memory. With at least three of them, 25 minutes apart or more and a rise of 8 points, it projects when the quota ends. The time shows only if it is under 3 hours away and before the reset.
+Readings refresh when you open the panel (if the last one is older than 5 minutes), every 15 minutes for the next 2 hours while you are at the Mac, and after a job. If a read fails, the last good reading is kept. A window whose reset time has passed counts as full. **Running out.** Margin keeps the 5-hour readings of the last hours in memory. With at least three of them, 25 minutes apart or more and a rise of 8 points, it projects when the quota ends. The time shows only if it is under 3 hours away and before the reset. For the other windows (daily, weekly), the reading itself is enough: once at least a fifth of the window has passed and you have used more than an even pace, Margin projects the end at the current rate. A brighter tick on the bar marks where an even pace would be now. Readings older than 30 minutes are dimmed.
 
 Each account shows its tightest window as 28 ticks. "Auto" in the composer picks the account with the most quota left (Antigravity is not used for jobs).
 
@@ -54,7 +54,7 @@ Quick add parsing is in [QuickAdd.swift](../Sources/MarginCore/QuickAdd.swift).
 
 [Privacy.swift](../Sources/Margin/Privacy.swift). Anything can be marked: a section with the eye on its header, a row with a right-click, or everything with the eye at the top or Cmd+B. Marks are kept between launches. A click on a blurred row shows it until the panel closes.
 
-Every 5 seconds, and right before the panel opens, Margin asks Core Audio which apps are using the microphone. If one of them is a call app or a browser, everything is blurred until the call ends or you press the eye. Dictation tools and recorders do not count. This needs macOS 14.2 and no permission. A call without a microphone is not noticed.
+Margin listens to Core Audio for the default microphone starting or stopping. Only then, and when the panel opens, it asks which apps are using the microphone. If one of them is a call app or a browser, everything is blurred until the call ends or you press the eye. Dictation tools and recorders do not count. This needs macOS 14.2 and no permission. A call without a microphone is not noticed.
 
 Hidden text is not drawn at all: plain bars take its place, and those are blurred. The number of tasks and meetings stays visible.
 
@@ -75,7 +75,7 @@ Clipboard managers may record the text while it passes through.
 
 Sources: [SessionStore.swift](../Sources/Margin/SessionStore.swift), [Sessions.swift](../Sources/MarginCore/Sessions.swift)
 
-Every 30 seconds, and when the panel opens, Margin runs `claude agents --json` for each signed-in Claude Code folder and keeps the sessions whose status is `waiting`. It works for sessions started in a terminal, an editor or another agent app. A click brings forward the app the session runs in, found by walking up its parent processes. Codex has no such listing, so its sessions are not shown. Turn it off in settings.
+Every 30 seconds while you are at the Mac, every 5 minutes while you are away (no input for 2 minutes, screen locked or displays asleep), and when the panel opens, Margin runs `claude agents --json` for each signed-in Claude Code folder and keeps the sessions whose status is `waiting`. It works for sessions started in a terminal, an editor or another agent app. A click brings forward the app the session runs in, found by walking up its parent processes. Codex has no such listing, so its sessions are not shown. Turn it off in settings.
 
 ## Apple Reminders
 
@@ -86,6 +86,7 @@ Off by default. When on, Margin keeps your tasks and one Reminders list named Ma
 - Title, day and done travel both ways. If both sides changed the same field, the phone wins.
 - Steps stay in Margin, because macOS gives apps no access to subtasks. The quick add line works on the phone too.
 - A task deleted in Margin is deleted from the list. A reminder deleted on the phone stays in Margin.
+- If none of the linked tasks is left in Margin, the task file was lost or replaced, so nothing is deleted from the list.
 
 ## Agent runs
 
@@ -105,7 +106,7 @@ Codex runs with approval policy `never`. Full means the agent may run any comman
 
 Source: [ActivityStore.swift](../Sources/Margin/ActivityStore.swift), [Activity.swift](../Sources/MarginCore/Activity.swift)
 
-- **Apps.** Every 15 seconds, if you were active in the last 2 minutes and the screen is unlocked, the front app's bundle id is counted for the current hour. Turn it off in settings.
+- **Apps.** Margin counts time from app switches, not by sampling. When an app leaves the front, when you go away (no input for 2 minutes, screen locked or displays asleep) and every 10 minutes, the time since the last count is credited to the front app's bundle id for that hour. Turn it off in settings.
 - **Agents.** Margin counts assistant and response entries in the session logs (`~/.claude*/projects`, `~/.codex*/sessions`) per hour for the last 7 days. A cache of read offsets avoids rescanning.
 
 ## Where data lives
