@@ -1,5 +1,5 @@
 # Read by Cloudflare Pages from out/. Only headers that cannot change how the page runs.
-# A full Content-Security-Policy and HSTS are left to the owner: see docs/night/SECURITY.md.
+# A full Content-Security-Policy and HSTS are not set yet.
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
