@@ -23,6 +23,7 @@ export const appSchema = {
       isAccessibleForFree: true,
       offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
       license: site.license,
+      downloadUrl: site.download,
       sameAs: site.repo,
       softwareHelp: { "@type": "WebPage", url: `${site.url}/help` },
       featureList: [

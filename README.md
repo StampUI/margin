@@ -14,11 +14,9 @@
 
 <img src=".github/assets/hero.jpg" alt="Margin panel open on the right edge of the screen">
 
-**Margin for Mac is a free, open source menu bar app. Click the clock and a side panel opens with your tasks, today's calendar, what is left of your Claude Code and Codex limits, and your week.** It is for people who work on a Mac all day, above all with coding agents. A menu bar calendar shows events and a quota meter shows limits; Margin puts both next to a task list that brings forgotten tasks back. There is no account, no server and no analytics. It needs macOS 14 or later, and today you [build it from source](#install) with three commands.
+**Margin for Mac is a free, open source menu bar app. Click the clock and a side panel opens with your tasks, today's calendar, what is left of your Claude Code and Codex limits, and your week.** It is for people who work on a Mac all day, above all with coding agents. A menu bar calendar shows events and a quota meter shows limits; Margin puts both next to a task list that brings forgotten tasks back. There is no account, no server and no analytics. It needs macOS 14 or later. [Download it](https://github.com/StampUI/margin/releases/latest/download/Margin.dmg).
 
 Clicking the menu bar clock normally opens Notification Center. Margin opens its panel on the right edge instead. Hover-to-open is an option. Shift-click still opens Notification Center.
-
-> First version, not released yet. Not notarized yet.
 
 ## What it does
 
@@ -47,7 +45,15 @@ Sections can be hidden and reordered. The panel follows the light or dark appear
 
 ## Install
 
-Build from source today. You need macOS 14+ and Xcode 16+. The full Xcode app, not only the Command Line Tools.
+1. [Download Margin.dmg](https://github.com/StampUI/margin/releases/latest/download/Margin.dmg). It is signed and notarized by Apple.
+2. Open it and drag Margin to Applications.
+3. Start Margin. It asks for each permission on its own, and you can skip all of them.
+
+It needs macOS 14 or later, on Apple silicon or Intel. To update, download it again and replace the old one.
+
+### Build from source
+
+You need Xcode 16 or later. The full Xcode app, not only the Command Line Tools.
 
 ```sh
 git clone https://github.com/StampUI/margin.git
@@ -55,16 +61,7 @@ cd margin
 ./scripts/build-app.sh --install
 ```
 
-This builds `dist/Margin.app`, copies it to `/Applications` and opens it. Leave out `--install` to only build.
-
-### Unsigned build
-
-There is no Developer ID certificate yet, so the app is ad hoc signed and not notarized.
-
-- If macOS blocks it, open System Settings, Privacy and Security, and click **Open Anyway**. On macOS 15 and later this is the only way; right-click Open no longer skips the check.
-- macOS ties the Accessibility grant to the signature. After each ad hoc rebuild, grant it again: remove Margin from the Accessibility list in System Settings and add it back.
-
-Signed and notarized downloads, and a Homebrew cask, come once there is a Developer ID.
+This builds `dist/Margin.app`, copies it to `/Applications` and opens it. Leave out `--install` to only build. Without a certificate of your own the build is ad hoc signed, and macOS ties the Accessibility grant to the signature: after each rebuild, remove Margin from the Accessibility list in System Settings and add it back.
 
 To remove Margin, see [Help](https://margin.stampui.com/help#how-do-i-remove-margin).
 

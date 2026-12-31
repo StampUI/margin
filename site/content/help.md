@@ -36,7 +36,11 @@ No. Tasks, calendar, focus timer and the rest work without them. You can hide th
 
 ### How do I install Margin?
 
-There is no ready download yet, so you build it from the source. You need Xcode 16 or later, the full app and not only the Command Line Tools.
+[Download Margin.dmg](https://github.com/StampUI/margin/releases/latest/download/Margin.dmg), open it and drag Margin to Applications. It works on Apple silicon and Intel.
+
+### Can I build it myself?
+
+Yes. You need Xcode 16 or later, the full app and not only the Command Line Tools.
 
 ```sh
 git clone https://github.com/StampUI/margin.git
@@ -46,13 +50,13 @@ cd margin
 
 The script builds the app, copies it to Applications and opens it.
 
-### Why does macOS warn me about it?
+### Is it safe to open?
 
-Margin is not notarized by Apple yet. If macOS blocks it, open System Settings, Privacy & Security, and click **Open Anyway**.
+The download is signed and notarized: Apple scanned it for malware, and macOS checks that nobody changed it. The first time, macOS asks if you want to open an app from the internet. A copy you build yourself is not notarized.
 
 ### How do I update it?
 
-Run `git pull` in the same folder, then the script again. After an update, macOS may ask for Accessibility again: remove Margin from the Accessibility list and add it back.
+Download it again and replace the one in Applications. Your tasks and settings stay. If you built it yourself, run `git pull` and the script again. macOS may then ask for Accessibility again: remove Margin from the Accessibility list and add it back.
 
 ## Permissions
 

@@ -23,7 +23,7 @@ export function Install() {
           Open source. <span className="text-white/55">MIT licensed.</span>
         </h2>
         <p className="mt-5 max-w-[520px] text-[16px] leading-[1.6] text-white/75">
-          Margin is Swift and SwiftUI. Read the code, change it, build it yourself. It is not notarized yet, so building from source is the way in for now.
+          Margin is Swift and SwiftUI. Read the code, change it, build it yourself. The download is the same code, signed and notarized by Apple.
         </p>
 
         <div className="glass mt-12 w-full overflow-hidden rounded-[18px] text-left">
@@ -47,7 +47,7 @@ export function Install() {
             ))}
           </pre>
         </div>
-        <p className="mt-4 text-[13.5px] text-white/60">Needs macOS 14 or later and Xcode with Swift 6.</p>
+        <p className="mt-4 text-[13.5px] text-white/60">To build it you need macOS 14 or later and Xcode 16 or later.</p>
       </div>
     </section>
   );

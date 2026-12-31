@@ -4,9 +4,9 @@ All notable changes go here. The format follows [Keep a Changelog](https://keepa
 
 ## [Unreleased]
 
-## [0.1.0] - Unreleased
+## [0.1.0] - 2026-12-31
 
-First version. Not released yet.
+First version.
 
 ### Added
 

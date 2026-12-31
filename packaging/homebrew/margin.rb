@@ -1,7 +1,6 @@
 cask "margin" do
   version "0.1.0"
-  # TBD: replace with the sha256 that scripts/release.sh prints for the notarised DMG.
-  sha256 "TBD"
+  sha256 "d39c5dc85981dc69d7576b6b69f49713a76c762f430340b11d4124fdc51b307f"
 
   url "https://github.com/StampUI/margin/releases/download/v#{version}/Margin-#{version}.dmg"
   name "Margin"

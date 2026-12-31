@@ -8,7 +8,7 @@ import { preview, WALLPAPERS } from "@/lib/wallpapers";
 import { useReduced } from "@/lib/useReduced";
 import { Footer } from "./Footer";
 import { Mac } from "./mac/Mac";
-import { IGitHub } from "./panel/icons";
+import { IDownload } from "./panel/icons";
 
 /** The page ends on a laptop that opens as you arrive. You can turn it, and use the Margin on its screen. */
 export function Finale() {
@@ -31,11 +31,9 @@ export function Finale() {
         </h2>
         <a
           href={site.primary.href}
-          target="_blank"
-          rel="noopener noreferrer"
           className="mt-9 flex h-12 items-center gap-2 rounded-full bg-white px-6 text-[15px] font-semibold text-[#0a0f16] transition-transform hover:scale-[1.02] active:scale-[.98]"
         >
-          <IGitHub size={17} /> {site.primary.label}
+          <IDownload size={17} /> {site.primary.label}
         </a>
         <p className="mt-4 text-[13.5px] text-white/70">Free and open source. macOS 14 or later.</p>
       </div>

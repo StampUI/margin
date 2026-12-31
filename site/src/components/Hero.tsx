@@ -6,7 +6,7 @@ import { site } from "@/config";
 import { useDesktop } from "./Desktop";
 import { Shader, sceneFallback } from "./Shader";
 import { Panel } from "./panel/Panel";
-import { IClose, IGitHub } from "./panel/icons";
+import { IClose, IDownload } from "./panel/icons";
 
 export function Hero() {
   const { tryIt, setHeroInView, setOpen } = useDesktop();
@@ -42,7 +42,7 @@ export function Hero() {
             {...(site.primary.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
             className="flex h-11 items-center justify-center gap-2 rounded-full bg-white px-5 3xl:h-12 3xl:px-6 3xl:text-[15.5px] text-[14.5px] font-semibold text-[#0a0f16] shadow-[0_8px_30px_-8px_rgba(0,0,0,.5)] transition-transform hover:scale-[1.02] active:scale-[.98]"
           >
-            <IGitHub size={16} />
+            <IDownload size={16} />
             {site.primary.label}
           </a>
           <button
@@ -54,7 +54,7 @@ export function Hero() {
             <kbd className="hidden rounded-[5px] bg-white/15 px-1.5 py-px font-sans text-[11px] font-medium text-white/90 sm:inline">⌥⇧Space</kbd>
           </button>
         </div>
-        <p className="mt-5 text-[13.5px] text-white/70 3xl:text-[14.5px]">Free and open source. macOS 14 or later.</p>
+        <p className="mt-5 text-[13.5px] text-white/70 3xl:text-[14.5px]">Free and open source. macOS 14 or later. <a href={site.repo} target="_blank" rel="noopener noreferrer" className="underline decoration-white/30 underline-offset-4 hover:text-white">See the code</a></p>
 
         <Peek onOpen={() => setOpen(true)} />
       </div>

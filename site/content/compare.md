@@ -32,7 +32,7 @@ You can use them together. Margin and a menu bar calendar do not get in each oth
 
 ## Where Margin is weaker
 
-- It is new. There is no ready download yet, and it is not notarized. You build it yourself.
+- It is new, and it does not update itself yet. You download a new version by hand.
 - It has no month view and cannot create events.
 - It is for the Mac only. On the iPhone you get a Reminders list, not an app.
 - It cannot share tasks with a team.

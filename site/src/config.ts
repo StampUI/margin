@@ -1,6 +1,4 @@
 // One place for links and the primary call to action.
-// When a public build exists, switch `primary` to the download:
-//   primary: { label: "Download for Mac", href: "https://github.com/StampUI/margin/releases/latest" }
 export const site = {
   name: "Margin",
   url: "https://margin.stampui.com",
@@ -12,7 +10,9 @@ export const site = {
   docs: "https://github.com/StampUI/margin#readme",
   issues: "https://github.com/StampUI/margin/issues/new",
   stampui: "https://stampui.com",
-  primary: { label: "View on GitHub", href: "https://github.com/StampUI/margin", external: true },
+  /** Every release has this file under this name, so the link never changes. */
+  download: "https://github.com/StampUI/margin/releases/latest/download/Margin.dmg",
+  primary: { label: "Download for Mac", href: "https://github.com/StampUI/margin/releases/latest/download/Margin.dmg", external: false },
   install: [
     "git clone https://github.com/StampUI/margin.git",
     "cd margin",
