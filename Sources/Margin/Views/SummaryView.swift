@@ -136,11 +136,13 @@ struct FocusBar: View {
 }
 
 struct TrustCard: View {
+    /// It was allowed before, so the clock just stopped opening Margin.
+    var lost = false
     var body: some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Open Margin from the clock").font(.system(size: 12.5, weight: .medium))
-                Text("Turn on Margin under Accessibility.").font(.system(size: 11)).foregroundStyle(Ink.secondary)
+                Text(lost ? "The clock stopped opening Margin" : "Open Margin from the clock").font(.system(size: 12.5, weight: .medium))
+                Text(lost ? "Turn it on again under Accessibility." : "Turn on Margin under Accessibility.").font(.system(size: 11)).foregroundStyle(Ink.secondary)
             }
             Spacer()
             Button { ClockTrigger.askForTrust() } label: {

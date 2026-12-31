@@ -17,6 +17,8 @@ final class AppModel: ObservableObject {
     /// Bumped to move the keyboard into "Add a task".
     @Published var addRequest = 0
     @Published var needsTrust = false
+    /// Accessibility was on before and is off now.
+    @Published var lostTrust = false
     /// Bumped when the date, the time zone or the Mac's sleep changes what "today" means. Views that show the day can read it.
     @Published var today = Date()
     var openSettings: () -> Void = {}

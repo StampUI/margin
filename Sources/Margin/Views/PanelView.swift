@@ -21,7 +21,7 @@ struct PanelView: View {
                         SummaryView(model: model, tasks: model.tasks, calendar: model.calendar, focus: model.focus).arrive(0)
                             .overlay(alignment: .topTrailing) { summaryKeys }
                             .navSection("summary")
-                        if model.needsTrust { TrustCard().arrive(1).navSection("trust") }
+                        if model.needsTrust { TrustCard(lost: model.lostTrust).arrive(1).navSection("trust") }
                         SetAside(model: model, sessions: model.sessions, drafts: model.drafts, live: model.isOpen)
                         ForEach(Array(preferences.visible.enumerated()), id: \.element) { index, section in
                             Group { switch section {

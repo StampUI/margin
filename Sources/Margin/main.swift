@@ -46,7 +46,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         clock.onClick = { [weak self] in self?.panel.toggle(at: $0) }
         clock.onHover = { [weak self] in self?.panel.open(at: $0, hover: true) }
         clock.onTrustChange = { [weak self] trusted in
-            if let model = self?.model, model.needsTrust == trusted { model.needsTrust = !trusted }
+            guard let self else { return }
+            if model.needsTrust == trusted { model.needsTrust = !trusted }
+            if trusted {
+                appDefaults.set(true, forKey: "hadTrust")
+                model.lostTrust = false
+            } else if appDefaults.bool(forKey: "hadTrust") {
+                // The clock worked and now opens Notification Center instead. Say so once, where the fix is.
+                appDefaults.set(false, forKey: "hadTrust")
+                model.lostTrust = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+                    if let self, model.lostTrust, !model.isOpen { panel.open() }
+                }
+            }
         }
         hotKey.action = { [weak self] in self?.panel.toggle() }
         Privacy.shared.start()

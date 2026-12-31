@@ -4,6 +4,10 @@ All notable changes go here. The format follows [Keep a Changelog](https://keepa
 
 ## [Unreleased]
 
+### Changed
+
+- When macOS turns off Accessibility for Margin, the clock opens Notification Center again. Margin now opens once by itself and shows how to turn it back on.
+
 ## [0.1.1] - 2026-12-31
 
 ### Added
