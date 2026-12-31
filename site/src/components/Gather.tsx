@@ -141,9 +141,9 @@ const WINDOWS: Spec[] = [
   { id: "chat", w: 300, h: 164, wide: [0.67, 0.74, 0.08], phone: [0.52, 0.84, 0], tilt: -1.5, body: Chat },
 ];
 const N = WINDOWS.length;
-const START = 0.06;
-const STEP = 0.1;
-const FLIGHT = 0.24;
+const START = 0.03;
+const STEP = 0.125;
+const FLIGHT = 0.3;
 const LAND = 0.92; // share of a flight at which it counts as landed
 const spanOf = (i: number) => [START + i * STEP, START + i * STEP + FLIGHT] as const;
 
@@ -213,8 +213,18 @@ function useGeo(stage: React.RefObject<HTMLElement | null>, follow: boolean) {
 
 export function Gather() {
   const reduce = useReduced();
+  const ref = useRef<HTMLElement>(null);
+  // The windows drift and the caret blinks only while this scene is on screen; nothing loops once it is passed.
+  const [live, setLive] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || reduce) return setLive(false);
+    const io = new IntersectionObserver(([e]) => setLive(e.isIntersecting && e.intersectionRatio > 0), { threshold: [0, 0.02] });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [reduce]);
   return (
-    <section aria-labelledby="gather-title" className="gather relative">
+    <section ref={ref} aria-labelledby="gather-title" data-live={live} className="gather relative">
       {reduce ? <Still /> : <Pinned />}
     </section>
   );
@@ -222,7 +232,7 @@ export function Gather() {
 
 function Line({ style, still }: { style?: React.ComponentProps<typeof motion.h2>["style"]; still?: boolean }) {
   return (
-    <div className={`pointer-events-none absolute inset-0 z-20 flex justify-center px-6 ${still ? "items-end pb-[11svh]" : "items-center"}`}>
+    <div className={`pointer-events-none absolute inset-0 z-20 flex justify-center px-6 ${still ? "items-end pb-[11svh]" : "items-end pb-[13svh]"}`}>
       <motion.h2 id="gather-title" style={style} className="text-center text-[40px] leading-[1.04] font-semibold tracking-[-0.035em] text-balance text-white sm:text-[clamp(48px,5.6vw,84px)]">
         Six windows. <span className="text-white/60">One clock.</span>
       </motion.h2>
@@ -286,11 +296,12 @@ function Pinned() {
   });
   const dim = useTransform(p, [0, START + N * STEP + 0.1], [1, 0.55]);
   const end = START + (N - 1) * STEP + FLIGHT;
-  const lineOpacity = useTransform(p, [end, end + 0.08], [0, 1]);
-  const lineY = useTransform(p, [end, end + 0.1], [22, 0]);
+  // The line arrives while the last windows are still on their way, so it never stands alone on an empty screen.
+  const lineOpacity = useTransform(p, [end - 0.36, end - 0.24], [0, 1]);
+  const lineY = useTransform(p, [end - 0.36, end - 0.22], [22, 0]);
 
   return (
-    <div ref={ref} className="relative h-[330vh] md:h-[360vh]">
+    <div ref={ref} className="relative h-[240vh] md:h-[260vh]">
       <div ref={stage} className="sticky top-0 h-svh overflow-hidden">
         <Atmosphere dim={dim} glow={glow} tx={geo?.tx ?? 0} ty={geo?.ty ?? 0} />
         {lays &&

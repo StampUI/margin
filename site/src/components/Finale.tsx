@@ -20,11 +20,11 @@ export function Finale() {
   const light = useTransform(scrollYProgress, [0.35, 0.9], [0.15, 1]);
 
   return (
-    <section ref={ref} aria-labelledby="finale-title" className="relative flex min-h-[100svh] flex-col overflow-hidden bg-ink pt-[13svh]">
+    <section ref={ref} aria-labelledby="finale-title" className="relative flex min-h-[100svh] flex-col overflow-hidden bg-ink pt-[9svh]">
       <motion.div aria-hidden className="finale-sky" style={reduce ? undefined : { opacity: light }} />
       <div aria-hidden className="grain absolute inset-0" />
       <div className="relative z-10 flex flex-col items-center px-5 text-center">
-        <h2 id="finale-title" className="finale-title text-[44px] leading-[1.04] font-semibold tracking-[-0.035em] sm:text-[76px]">
+        <h2 id="finale-title" className="finale-title text-[44px] leading-[1.04] font-semibold tracking-[-0.035em] sm:text-[76px] 3xl:text-[96px]">
           Click the clock.
           <br />
           See your day.

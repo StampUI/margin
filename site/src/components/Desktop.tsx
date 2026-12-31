@@ -15,6 +15,8 @@ type Ctx = {
   setHero: (v: boolean) => void;
   /** True when the clock should drive the hero panel instead of the overlay. */
   heroMode: boolean;
+  /** Most of the hero is on screen. */
+  heroInView: boolean;
   setHeroInView: (v: boolean) => void;
   wide: boolean;
   /** The clock: closes what is open, else opens the right panel. */
@@ -67,6 +69,11 @@ export function Desktop({ children }: { children: React.ReactNode }) {
   }, []);
   const setHero = useCallback((v: boolean) => setHeroState(v), []);
 
+  // Any panel that opens, by itself or not, counts as the clock being found.
+  useEffect(() => {
+    if (open || hero) setSeen(true);
+  }, [open, hero]);
+
   const toggle = useCallback(() => {
     setSeen(true);
     if (open) setOpenState(false);
@@ -115,8 +122,8 @@ export function Desktop({ children }: { children: React.ReactNode }) {
 
   const expanded = open || (hero && heroMode);
   const value = useMemo(
-    () => ({ open, setOpen, hero, setHero, heroMode, setHeroInView, wide, toggle, openPanel, expanded, seen, heroFocus, tryIt, clockRef }),
-    [open, setOpen, hero, setHero, heroMode, wide, toggle, openPanel, expanded, seen, heroFocus, tryIt],
+    () => ({ open, setOpen, hero, setHero, heroMode, heroInView, setHeroInView, wide, toggle, openPanel, expanded, seen, heroFocus, tryIt, clockRef }),
+    [open, setOpen, hero, setHero, heroMode, heroInView, wide, toggle, openPanel, expanded, seen, heroFocus, tryIt],
   );
   return (
     <DesktopCtx.Provider value={value}>

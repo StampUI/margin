@@ -12,8 +12,11 @@ import { Waiting } from "@/components/Waiting";
 export default function Home() {
   return (
     <Desktop>
+      <a href="#main" className="skip">
+        Skip to content
+      </a>
       <MenuBar />
-      <main>
+      <main id="main" tabIndex={-1} className="outline-none">
         <Hero />
         <Gather />
         <Story />

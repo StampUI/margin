@@ -27,24 +27,20 @@ export function Hero() {
       <Shader className="absolute inset-0 -z-10" />
       <div aria-hidden className="grain grain-strong absolute inset-0 -z-10" />
 
-      <div className="relative mx-auto flex w-full max-w-[1100px] flex-1 flex-col items-center px-5 pt-[calc(var(--menubar-h)+15vh)] pb-16 text-center sm:pt-[calc(var(--menubar-h)+17vh)] lg:mx-0 lg:max-w-none lg:items-start lg:justify-center lg:pt-[var(--menubar-h)] lg:pr-[460px] lg:pb-0 lg:pl-[max(56px,7vw)] lg:text-left">
-        <p className="frost mb-7 inline-flex items-center gap-2 rounded-full px-3 py-1 text-[12.5px] font-medium text-white">
-          <span className="size-1.5 rounded-full bg-[#9cd0ff]" aria-hidden />
-          Free and open source, for macOS
-        </p>
-        <h1 className="text-[44px] leading-[1.02] font-semibold tracking-[-0.035em] text-balance text-white sm:text-[68px] lg:text-[clamp(60px,6vw,100px)] lg:leading-[1]">
+      <div className="relative mx-auto flex w-full max-w-[1100px] flex-1 flex-col items-center px-5 pt-[calc(var(--menubar-h)+15vh)] pb-16 text-center sm:pt-[calc(var(--menubar-h)+17vh)] lg:mx-0 lg:max-w-none lg:items-start lg:justify-center lg:pt-[var(--menubar-h)] lg:pr-[460px] lg:pb-0 lg:pl-[max(56px,7vw)] lg:text-left 3xl:pr-[520px] 3xl:pl-[8vw]">
+        <h1 className="text-[44px] leading-[1.02] font-semibold tracking-[-0.035em] text-balance text-white sm:text-[68px] lg:text-[clamp(60px,6.4vw,140px)] 3xl:text-[7vw] lg:leading-[1]">
           Click the clock.
           <br />
           <span className="text-white/65">See your day.</span>
         </h1>
-        <p className="mt-6 max-w-[540px] text-[17px] leading-[1.5] text-pretty text-white/90 sm:text-[19px] lg:max-w-[500px]">
+        <p className="mt-6 max-w-[540px] text-[17px] leading-[1.5] text-pretty text-white/90 sm:text-[19px] lg:max-w-[500px] 3xl:mt-8 3xl:max-w-[640px] 3xl:text-[23px]">
           Margin opens a glass panel from the menu bar clock with your tasks, calendar, AI quota and week. The big things stop slipping.
         </p>
-        <div className="mt-9 flex flex-col items-center gap-3 sm:flex-row">
+        <div className="mt-9 flex flex-col items-stretch gap-3 sm:flex-row sm:items-center 3xl:mt-11">
           <a
             href={site.primary.href}
             {...(site.primary.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-            className="flex h-11 items-center gap-2 rounded-full bg-white px-5 text-[14.5px] font-semibold text-[#0a0f16] shadow-[0_8px_30px_-8px_rgba(0,0,0,.5)] transition-transform hover:scale-[1.02] active:scale-[.98]"
+            className="flex h-11 items-center justify-center gap-2 rounded-full bg-white px-5 3xl:h-12 3xl:px-6 3xl:text-[15.5px] text-[14.5px] font-semibold text-[#0a0f16] shadow-[0_8px_30px_-8px_rgba(0,0,0,.5)] transition-transform hover:scale-[1.02] active:scale-[.98]"
           >
             <IGitHub size={16} />
             {site.primary.label}
@@ -52,12 +48,13 @@ export function Hero() {
           <button
             type="button"
             onClick={tryIt}
-            className="frost flex h-11 items-center gap-2 rounded-full px-5 text-[14.5px] font-semibold text-white transition-transform hover:scale-[1.02] active:scale-[.98]"
+            className="frost flex h-11 items-center justify-center gap-2 rounded-full px-5 3xl:h-12 3xl:px-6 3xl:text-[15.5px] text-[14.5px] font-semibold text-white transition-transform hover:scale-[1.02] active:scale-[.98]"
           >
             Try it here
             <kbd className="hidden rounded-[5px] bg-white/15 px-1.5 py-px font-sans text-[11px] font-medium text-white/90 sm:inline">⌥⇧Space</kbd>
           </button>
         </div>
+        <p className="mt-5 text-[13.5px] text-white/70 3xl:text-[14.5px]">Free and open source. macOS 14 or later.</p>
 
         <Peek onOpen={() => setOpen(true)} />
       </div>

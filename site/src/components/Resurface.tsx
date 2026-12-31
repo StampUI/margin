@@ -13,18 +13,18 @@ import { Ring } from "./panel/Tasks";
  * ever has and only shrinks from there, so text stays sharp, and nothing is blurred or laid out while scrolling.
  */
 
-type Sheet = { title: string; label?: string; halo?: boolean; slot?: number; lands?: number };
+type Sheet = { title: string; label?: string; halo?: boolean; slot?: number; lands?: number; steps: [string, boolean][] };
 
 const SHEETS: Sheet[] = [
-  { title: "Logo for Halo", halo: true, slot: 0 },
-  { title: "Renew domains", label: "Tomorrow", slot: 1 },
-  { title: "Conference talk", label: "Tue", slot: 2 },
-  { title: "Portfolio refresh", slot: 3 },
-  { title: "Book flights", label: "Mon", slot: 4 },
-  { title: "Update invoices", label: "Fri", lands: 0 },
-  { title: "Call the printer", lands: 1 },
-  { title: "Plan the offsite", label: "Jan 8", lands: 2 },
-  { title: "Send the proposal", label: "Today", lands: 3 },
+  { title: "Logo for Halo", halo: true, slot: 0, steps: [["Sketches", true], ["Wordmark", false], ["Colours", false]] },
+  { title: "Renew domains", label: "Tomorrow", slot: 1, steps: [["halo.dev", true], ["northwind.co", false]] },
+  { title: "Conference talk", label: "Tue", slot: 2, steps: [["Outline", true], ["Slides", true], ["Rehearse", false]] },
+  { title: "Portfolio refresh", slot: 3, steps: [["Pick projects", false], ["Write cases", false]] },
+  { title: "Book flights", label: "Mon", slot: 4, steps: [["Compare times", true], ["Pick seats", false]] },
+  { title: "Update invoices", label: "Fri", lands: 0, steps: [["Northwind", true], ["Halo", false], ["Send both", false]] },
+  { title: "Call the printer", lands: 1, steps: [["Paper samples", false], ["Ask for a quote", false]] },
+  { title: "Plan the offsite", label: "Jan 8", lands: 2, steps: [["Venue", true], ["Agenda", false], ["Invites", false]] },
+  { title: "Send the proposal", label: "Today", lands: 3, steps: [["Draft", true], ["Pricing", true], ["Read it once more", false]] },
 ];
 const NEWER = 4;
 
@@ -72,7 +72,7 @@ export function Resurface() {
   return (
     <section id="resurfacing" aria-labelledby="resurfacing-title" className="relative scroll-mt-[var(--menubar-h)] bg-ink">
       <h2 id="resurfacing-title" className="sr-only">
-        You forget it. Margin does not. A task left untouched for 12 days comes back to the top.
+        You forget it. Margin does not. A task you have not touched for 7 days or more comes back to the top.
       </h2>
       {reduce ? <Still /> : <Pinned />}
     </section>
@@ -117,17 +117,15 @@ function useSheets() {
           <span className="sheet-face" />
           <span className={s.halo ? "sheet-lit" : "sheet-spill"} />
           <span className="sheet-row">
-            <Ring progress={s.halo ? 1 / 3 : 0} done={false} size={22} />
+            <Ring progress={s.steps.filter(([, d]) => d).length / s.steps.length} done={false} size={22} />
             <span className={`min-w-0 flex-1 truncate ${s.halo ? "font-medium text-white" : "text-white/80"}`}>{s.title}</span>
             {s.halo ? <span className="sheet-age">12d</span> : s.label && <span className="text-[0.72em] text-white/45">{s.label}</span>}
           </span>
-          {s.halo && (
-            <span className="sheet-steps">
-              <span><Ring progress={0} done size={18} /> Sketches</span>
-              <span><Ring progress={0} done={false} size={18} /> Wordmark</span>
-              <span><Ring progress={0} done={false} size={18} /> Colours</span>
-            </span>
-          )}
+          <span className="sheet-steps">
+            {s.steps.map(([t, done]) => (
+              <span key={t} data-done={done || undefined}><Ring progress={0} done={done} size={18} /> {t}</span>
+            ))}
+          </span>
         </div>
       ))}
     </div>
@@ -148,7 +146,7 @@ function Pinned() {
   const firstY = useTransform(p, [SWAP - 0.03, SWAP], [0, -18]);
   const secondY = useTransform(p, [SWAP, SWAP + 0.05], [18, 0]);
   return (
-    <div ref={ref} className="relative h-[270vh] md:h-[290vh]">
+    <div ref={ref} className="relative h-[190vh] md:h-[200vh]">
       <div ref={stage} className="sticky top-0 h-svh overflow-hidden">
         <Fog warm={rise} />
         {list}

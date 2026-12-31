@@ -17,7 +17,7 @@ export function Install() {
   };
 
   return (
-    <section id="source" aria-labelledby="source-title" className="relative scroll-mt-[var(--menubar-h)] overflow-hidden bg-ink px-5 pt-20 pb-24 sm:px-10 sm:pt-28 sm:pb-32">
+    <section id="source" aria-labelledby="source-title" className="relative scroll-mt-[var(--menubar-h)] overflow-hidden bg-ink px-5 pt-20 pb-6 sm:px-10 sm:pt-28 sm:pb-8">
       <div className="relative mx-auto flex max-w-[760px] flex-col items-center text-center">
         <h2 id="source-title" className="text-[34px] leading-[1.08] font-semibold tracking-[-0.03em] sm:text-[52px]">
           Open source. <span className="text-white/55">MIT licensed.</span>

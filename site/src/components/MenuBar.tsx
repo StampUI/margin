@@ -96,7 +96,7 @@ const StatusIcons = () => (
 );
 
 export function MenuBar() {
-  const { expanded, toggle, openPanel, seen, clockRef, heroMode, wide } = useDesktop();
+  const { expanded, toggle, openPanel, seen, clockRef, heroMode, heroInView, wide } = useDesktop();
   const now = useClock();
   const hoverTimer = useRef<number | null>(null);
   const pulse = useRef<HTMLSpanElement>(null);
@@ -129,6 +129,30 @@ export function MenuBar() {
     window.addEventListener(CLOCK_PULSE, on);
     return () => window.removeEventListener(CLOCK_PULSE, on);
   }, []);
+
+  // One quiet breath on the clock, once, if nobody has opened the panel yet. Never a loop.
+  useEffect(() => {
+    if (seen) return;
+    const id = window.setTimeout(() => window.dispatchEvent(new Event(CLOCK_PULSE)), 1400);
+    return () => clearTimeout(id);
+  }, [seen]);
+
+  // The phone hint goes for good once the hero is left behind or the page is touched.
+  const [hintGone, setHintGone] = useState(false);
+  useEffect(() => {
+    if (!heroInView) setHintGone(true);
+  }, [heroInView]);
+  useEffect(() => {
+    if (hintGone) return;
+    const gone = () => setHintGone(true);
+    const opts = { once: true, passive: true } as const;
+    window.addEventListener("pointerdown", gone, opts);
+    window.addEventListener("keydown", gone, opts);
+    return () => {
+      window.removeEventListener("pointerdown", gone);
+      window.removeEventListener("keydown", gone);
+    };
+  }, [hintGone]);
 
   // ⌥1 to ⌥5 jump to the sections, as the Go menu says.
   useEffect(() => {
@@ -167,15 +191,12 @@ export function MenuBar() {
             className="menubar-title whitespace-pre tabular-nums"
           >
             <span ref={pulse} aria-hidden className="clock-pulse" />
-            {!seen && (
-              <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[7px] bg-white/20" style={{ animation: "ring-pulse 2.4s cubic-bezier(.22,1,.36,1) infinite" }} />
-            )}
             <span className="relative">
               <span className="hidden sm:inline">{day}  </span>
               {time}
             </span>
           </button>
-          <ClockHint hidden={seen || expanded || wide} />
+          <ClockHint hidden={seen || expanded || wide || hintGone} />
         </div>
       </div>
     </header>
@@ -324,11 +345,11 @@ function MenuRow({ row, on, refFn, onHover, onPick }: { row: NonNullable<Row>; o
     <>
       <span className="truncate">{row.label}</span>
       {row.external ? (
-        <svg aria-hidden width="9" height="9" viewBox="0 0 9 9" className="mac-hint" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round">
+        <svg aria-hidden width="9" height="9" viewBox="0 0 9 9" className="mac-key" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round">
           <path d="M2.5 1.5h5v5M7.3 1.7 1.5 7.5" />
         </svg>
       ) : (
-        row.hint && <span className="mac-hint">{row.hint}</span>
+        row.hint && <span className="mac-key">{row.hint}</span>
       )}
     </>
   );

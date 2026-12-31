@@ -12,6 +12,7 @@
   --color-dim: #9a9ca3;
   --color-faint: #7d8088;
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --breakpoint-3xl: 106.25rem;
 }
 
 :root {
@@ -36,15 +37,36 @@ body {
   background: rgba(120, 170, 230, 0.35);
 }
 
+/* A soft ring of light. Outlines follow each element's own corner radius, so pills stay pills and rings stay round. */
 :focus-visible {
-  outline: 2px solid #9cc4ff;
-  outline-offset: 2px;
-  border-radius: 6px;
+  outline: 2px solid rgba(156, 196, 255, 0.75);
+  outline-offset: 3px;
 }
-/* Text fields show focus with the caret and a lighter card. Unlayered, so it wins over the rule above. */
+/* Text fields show focus with a blue caret and a lighter card (focus-within on the card), never a box. */
+input,
+textarea {
+  caret-color: #9cc4ff;
+}
 input:focus-visible,
 textarea:focus-visible {
   outline: none;
+}
+.skip {
+  position: fixed;
+  top: 6px;
+  left: 50%;
+  z-index: 80;
+  padding: 7px 14px;
+  border-radius: 99px;
+  background: #fff;
+  color: #0a0f16;
+  font-size: 13px;
+  font-weight: 600;
+  transform: translate(-50%, -64px);
+  transition: transform 0.18s var(--ease-out-soft);
+}
+.skip:focus-visible {
+  transform: translate(-50%, 0);
 }
 
 /* Film grain: a static noise tile, painted once. */
@@ -107,10 +129,6 @@ textarea:focus-visible {
   display: none;
 }
 
-@keyframes ring-pulse {
-  0%, 100% { opacity: 0; }
-  45% { opacity: 1; }
-}
 @keyframes caret {
   50% { opacity: 0; }
 }
@@ -260,9 +278,9 @@ textarea:focus-visible {
 .mac { position: relative; width: 100%; height: min(68svh, 74vw); min-height: 290px; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .mac:active { cursor: grabbing; }
 .mac:focus-visible { outline: none; }
-.mac:focus-visible .mac-hint { box-shadow: 0 0 0 2px #9cc4ff; }
+.mac:focus-visible .mac-hint { outline: 2px solid rgba(156, 196, 255, 0.75); outline-offset: 3px; }
 .mac-shadow { position: absolute; left: 50%; bottom: 1%; width: min(92%, 1240px); height: 24%; transform: translateX(-50%); background: radial-gradient(closest-side, rgba(0, 0, 0, 0.8), rgba(0, 0, 0, 0.35) 55%, transparent); }
-.mac-hint { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); padding: 6px 13px; border-radius: 99px; background: rgba(255, 255, 255, 0.1); font-size: 13px; color: rgba(255, 255, 255, 0.8); white-space: nowrap; transition: opacity 0.4s; pointer-events: none; }
+.mac-hint { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); padding: 6px 13px; border-radius: 99px; background: rgba(8, 12, 22, 0.5); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); font-size: 13px; color: rgba(255, 255, 255, 0.9); white-space: nowrap; transition: opacity 0.4s; pointer-events: none; }
 .mac-page { width: 1240px; height: 805px; border-radius: 12px; overflow: hidden; background: #2d6cb4 center / cover; font-family: -apple-system, "SF Pro Text", BlinkMacSystemFont, system-ui, sans-serif; font-feature-settings: normal; color: #fff; }
 .mac-page .panel { background: radial-gradient(95% 34% at 102% -3%, rgba(140, 204, 250, 0.44), transparent), radial-gradient(85% 30% at 0% 20%, rgba(66, 133, 214, 0.36), transparent), radial-gradient(110% 40% at 100% 62%, rgba(31, 71, 138, 0.7), transparent), #1a2740; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .mac-wall { background: center / cover; animation: mac-wall 0.45s ease-out; }
@@ -346,8 +364,8 @@ textarea:focus-visible {
   outline: none;
 }
 .mac-row[data-on="true"] { background: #0a63d9; color: #fff; }
-.mac-hint { flex: none; color: rgba(255, 255, 255, 0.45); font-size: 12.5px; letter-spacing: 0.02em; }
-.mac-row[data-on="true"] .mac-hint { color: rgba(255, 255, 255, 0.85); }
+.mac-key { flex: none; color: rgba(255, 255, 255, 0.45); font-size: 12.5px; letter-spacing: 0.02em; }
+.mac-row[data-on="true"] .mac-key { color: rgba(255, 255, 255, 0.85); }
 .mac-sep { height: 1px; margin: 5px 10px; background: rgba(255, 255, 255, 0.1); }
 
 /* Everything goes into the clock (Gather.tsx). The hero's light carries on behind six small windows. */
@@ -398,9 +416,10 @@ textarea:focus-visible {
   background: linear-gradient(160deg, rgba(92, 96, 106, 0.95), rgba(52, 55, 62, 0.97));
 }
 .win-hand { font-family: "Bradley Hand", "Noteworthy", "Marker Felt", "Segoe Print", cursive; font-weight: 600; }
-.win-caret { display: inline-block; width: 6px; height: 12px; vertical-align: -2px; background: rgba(255, 255, 255, 0.7); animation: caret 1.1s steps(1) infinite; }
+.win-caret { display: inline-block; width: 6px; height: 12px; vertical-align: -2px; background: rgba(255, 255, 255, 0.7); }
+.gather[data-live="true"] .win-caret { animation: caret 1.1s steps(1) infinite; }
 .win-wait { width: 7px; height: 7px; border-radius: 50%; background: #ff7e50; box-shadow: 0 0 8px rgba(255, 126, 80, 0.8); }
-.win-drift { animation: win-drift 9s ease-in-out infinite alternate; }
+.gather[data-live="true"] .win-drift { animation: win-drift 9s ease-in-out infinite alternate; }
 @keyframes win-drift {
   from { transform: translate3d(0, 0, 0) rotate(0deg); }
   to { transform: translate3d(3px, -9px, 0) rotate(0.5deg); }
@@ -476,7 +495,10 @@ textarea:focus-visible {
   opacity: var(--rise);
 }
 .sheet-steps > span { display: flex; align-items: center; gap: 0.6em; }
-.sheet-steps > span:first-child { color: rgba(255, 255, 255, 0.45); text-decoration: line-through; }
+.sheet-steps > span[data-done] { color: rgba(255, 255, 255, 0.45); text-decoration: line-through; }
+.sheet:not([data-halo]) > .sheet-steps { opacity: 1; color: rgba(255, 255, 255, 0.6); }
+/* Halo shows its steps faintly while it waits at the back, and fully once it rises. */
+.sheet[data-halo] > .sheet-steps { opacity: calc(0.4 + 0.6 * var(--rise)); }
 .sheet-age {
   opacity: var(--rise);
   padding: 0.12em 0.42em;

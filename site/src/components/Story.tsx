@@ -9,6 +9,7 @@ import { Tasks } from "./panel/Tasks";
 import { Accounts, Activity, Today } from "./panel/Sections";
 import { Composer } from "./panel/Composer";
 import { useDesktop } from "./Desktop";
+import { useReduced } from "@/lib/useReduced";
 
 type Item = { key: SectionKey; title: string; body: string; tint: string };
 
@@ -49,7 +50,7 @@ function Heading() {
   return (
     <div>
       <p className="text-[12.5px] font-medium tracking-[0.02em] text-white/70">The panel</p>
-      <h2 className="mt-3 text-[34px] leading-[1.08] font-semibold tracking-[-0.03em] text-balance sm:text-[46px]">
+      <h2 className="mt-3 text-[34px] leading-[1.08] font-semibold tracking-[-0.03em] text-balance sm:text-[46px] 3xl:text-[60px]">
         Five things you check all day. <span className="text-white/55">One click away.</span>
       </h2>
     </div>
@@ -57,13 +58,18 @@ function Heading() {
 }
 
 export function Story() {
+  const reduce = useReduced();
+  const { wide } = useDesktop();
   return (
     <section id="tour" aria-label="Tour of the panel" className="relative scroll-mt-[var(--menubar-h)]">
-      <div className="hidden lg:motion-safe:block">
-        <PanelProvider>
-          <Pinned />
-        </PanelProvider>
-      </div>
+      {/* Not mounted at all with reduced motion, so its scroll-linked light leaves nothing running. */}
+      {!reduce && wide && (
+        <div className="hidden lg:motion-safe:block">
+          <PanelProvider>
+            <Pinned />
+          </PanelProvider>
+        </div>
+      )}
       <div className="lg:motion-safe:hidden">
         <Stacked />
       </div>
@@ -110,36 +116,34 @@ function Pinned() {
 
         <div className="relative h-full">
           <div
-            className="absolute inset-y-0 left-0 flex items-center"
-            style={{ paddingLeft: "max(40px, calc((100% - 1240px) / 2 + 40px))", right: "calc(380px + clamp(80px, 9vw, 200px))" }}
+            className="absolute inset-y-0 left-0 flex items-center justify-center px-10"
+            style={{ right: "calc(380px + clamp(40px, 6vw, 160px))" }}
           >
-            <div className="w-full max-w-[540px]">
+            <div className="w-full max-w-[clamp(540px,38vw,760px)]">
               <Heading />
               <ol className="mt-12 border-t border-white/10">
                 {ITEMS.map((it, i) => {
                   const on = i === active;
                   return (
-                    <li key={it.key} className="border-b border-white/10">
+                    <li key={it.key} className="border-b border-white/10 transition-opacity duration-500" style={{ opacity: on ? 1 : 0.5 }}>
                       <button
                         type="button"
                         onClick={() => jump(i)}
                         aria-current={on ? "step" : undefined}
-                        className="flex w-full items-baseline gap-4 py-4 text-left transition-opacity duration-500"
-                        style={{ opacity: on ? 1 : 0.5 }}
+                        className="flex w-full items-baseline gap-4 py-4 text-left"
                       >
                         <span className="w-6 font-mono text-[12px] text-white/70 tabular-nums">0{i + 1}</span>
-                        <span className="flex-1">
-                          <span className="block text-[19px] font-medium tracking-[-0.01em] text-white">{it.title}</span>
-                          <span
-                            className="grid transition-[grid-template-rows,opacity] duration-500"
-                            style={{ gridTemplateRows: on ? "1fr" : "0fr", opacity: on ? 1 : 0 }}
-                          >
-                            <span className="overflow-hidden">
-                              <span className="block max-w-[440px] pt-2 text-[15px] leading-[1.55] text-white/75">{it.body}</span>
-                            </span>
-                          </span>
-                        </span>
+                        <span className="flex-1 text-[19px] font-medium tracking-[-0.01em] text-white 3xl:text-[22px]">{it.title}</span>
                       </button>
+                      <div
+                        className="grid pl-10 transition-[grid-template-rows,opacity] duration-500"
+                        style={{ gridTemplateRows: on ? "1fr" : "0fr", opacity: on ? 1 : 0 }}
+                        aria-hidden={!on}
+                      >
+                        <div className="overflow-hidden">
+                          <p className="max-w-[560px] pb-4 text-[15px] leading-[1.55] text-white/75 3xl:text-[17px]">{it.body}</p>
+                        </div>
+                      </div>
                     </li>
                   );
                 })}
