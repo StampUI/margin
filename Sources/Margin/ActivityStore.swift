@@ -79,8 +79,9 @@ final class ActivityStore: ObservableObject {
 
     func save() {
         guard !isDemo else { return }
-        credit()
+        // Before credit(), which saves when the last save is ten minutes old: the other way round they call each other forever.
         savedAt = Date()
+        credit()
         guard dirty else { return }
         dirty = false
         Disk.save(log, "activity.json")
