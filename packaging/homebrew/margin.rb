@@ -1,6 +1,6 @@
 cask "margin" do
-  version "0.1.0"
-  sha256 "afd258a1a14c873ccc7b727280e45030472dde2850549de27c659f65e6fafd3c"
+  version "0.1.1"
+  sha256 "329d0d51d015c1baac0fdd49597f07442ce743463dd86e92605e0a7609c41ed6"
 
   url "https://github.com/StampUI/margin/releases/download/v#{version}/Margin-#{version}.dmg"
   name "Margin"
