@@ -59,7 +59,7 @@ function Table({ lines }: { lines: string[] }) {
   );
 }
 
-function inline(text: string): React.ReactNode {
+export function inline(text: string): React.ReactNode {
   return text.split(/(\[[^\]]+\]\([^)]+\)|`[^`]+`|\*\*[^*]+\*\*)/).map((part, i) => {
     const link = /^\[(.+)\]\((.+)\)$/.exec(part);
     if (link) return link[2].startsWith("/") ? <Link key={i} href={link[2]}>{link[1]}</Link> : <a key={i} href={link[2]} target="_blank" rel="noopener noreferrer">{link[1]}</a>;

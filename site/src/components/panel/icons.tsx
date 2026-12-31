@@ -108,6 +108,9 @@ export const IGitHub = ({ size = 16, ...p }: P) => (
   </svg>
 );
 
+/** Rounded, because the last digits of cos and sin differ between Node and the browser. */
+const at = (v: number) => (10 + v).toFixed(3);
+
 /** Provider marks: simple geometric glyphs in each provider's accent. */
 export const ProviderMark = ({ provider, size = 18 }: { provider: "claude" | "codex" | "antigravity"; size?: number }) => {
   if (provider === "claude")
@@ -118,7 +121,7 @@ export const ProviderMark = ({ provider, size = 18 }: { provider: "claude" | "co
             const a = (i / 10) * Math.PI * 2;
             const r1 = 2.2;
             const r2 = i % 2 ? 7.2 : 8.6;
-            return <line key={i} x1={10 + Math.cos(a) * r1} y1={10 + Math.sin(a) * r1} x2={10 + Math.cos(a) * r2} y2={10 + Math.sin(a) * r2} />;
+            return <line key={i} x1={at(Math.cos(a) * r1)} y1={at(Math.sin(a) * r1)} x2={at(Math.cos(a) * r2)} y2={at(Math.sin(a) * r2)} />;
           })}
         </g>
       </svg>

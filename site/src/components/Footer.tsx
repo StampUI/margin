@@ -2,6 +2,7 @@ import Link from "next/link";
 import { site } from "@/config";
 
 const PAGES = [
+  ["/features", "Features"],
   ["/help", "Help"],
   ["/ai-quota", "AI quota"],
   ["/end-of-day", "End of day"],

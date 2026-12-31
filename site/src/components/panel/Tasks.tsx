@@ -38,7 +38,7 @@ function TaskRow({ task, risen }: { task: Task; risen: boolean }) {
   const open = state.expanded.includes(task.id);
   const doneSteps = task.steps.filter((s) => s.done).length;
   const progress = task.steps.length ? doneSteps / task.steps.length : 0;
-  const due = dueLabel(task.dueIn, today);
+  const due = task.waitIn ? `${task.waitingOn} · ${dueLabel(task.waitIn, today)}` : dueLabel(task.dueIn, today);
   const stepsId = useId();
 
   return (
@@ -115,7 +115,7 @@ function QuickAdd() {
   const [value, setValue] = useState("");
   const id = useId();
   const parsed = useMemo(() => parseQuickAdd(value, today ?? new Date()), [value, today]);
-  const due = parsed ? dueLabel(parsed.dueIn, today) : null;
+  const due = parsed ? dueLabel(parsed.waitIn ?? parsed.dueIn, today) : null;
 
   return (
     <form
@@ -152,7 +152,7 @@ function QuickAdd() {
           <div className="flex flex-wrap items-center gap-1 px-2 pt-1.5 text-[11px]">
             <span className="rounded-[5px] bg-white/[.07] px-1.5 py-px text-white">{parsed.title}</span>
             {parsed.steps.length > 0 && <span className="rounded-[5px] bg-[#5BB98B]/15 px-1.5 py-px text-[#86d6ad]">{parsed.steps.length} steps</span>}
-            {due && <span className="rounded-[5px] bg-[#D97757]/15 px-1.5 py-px text-[#F0A283]">{due}</span>}
+            {due && <span className="rounded-[5px] bg-[#D97757]/15 px-1.5 py-px text-[#F0A283]">{parsed.waitingOn ? `${parsed.waitingOn} · ${due}` : due}</span>}
             <span className="ml-auto text-faint">Return to add</span>
           </div>
         )}
@@ -165,6 +165,8 @@ export function Tasks({ limit }: { limit?: number }) {
   const { state } = usePanel();
   const { list, risenId } = useMemo(() => resurface(state.tasks), [state.tasks]);
   const shown = limit ? list.slice(0, limit) : list;
+  const waiting = state.tasks.filter((t) => t.waitIn && !t.done);
+  const [showWaiting, setShowWaiting] = useState(false);
   return (
     <div>
       <QuickAdd />
@@ -172,7 +174,13 @@ export function Tasks({ limit }: { limit?: number }) {
         {shown.map((t) => (
           <TaskRow key={t.id} task={t} risen={t.id === risenId} />
         ))}
+        {showWaiting && waiting.map((t) => <TaskRow key={t.id} task={t} risen={false} />)}
       </ul>
+      {waiting.length > 0 && (
+        <button type="button" onClick={() => setShowWaiting((s) => !s)} aria-expanded={showWaiting} className="ml-[26px] rounded-md py-1 text-[11.5px] text-dim hover:text-white">
+          {showWaiting ? "Hide waiting" : `${waiting.length} waiting`}
+        </button>
+      )}
     </div>
   );
 }

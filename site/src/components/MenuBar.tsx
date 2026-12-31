@@ -25,9 +25,11 @@ const GO: Row[] = [
   { label: "Tour", href: "#tour", hint: "⌥1" },
   { label: "Resurfacing", href: "#resurfacing", hint: "⌥2" },
   { label: "Agents Waiting", href: "#waiting", hint: "⌥3" },
-  { label: "Privacy", href: "#private", hint: "⌥4" },
-  { label: "Source", href: "#source", hint: "⌥5" },
+  { label: "Parking Text", href: "#park", hint: "⌥4" },
+  { label: "Privacy", href: "#private", hint: "⌥5" },
+  { label: "Source", href: "#source", hint: "⌥6" },
   null,
+  { label: "Features and Shortcuts", href: "/features" },
   { label: "Wallpapers", href: "/wallpapers" },
 ];
 const MARGIN: Row[] = [
@@ -37,6 +39,7 @@ const MARGIN: Row[] = [
   { label: "View on GitHub", href: site.repo, external: true },
 ];
 const HELP: Row[] = [
+  { label: "Keyboard Shortcuts", href: "/features#shortcuts" },
   { label: "Read the Docs", href: site.docs, external: true },
   { label: "Report an Issue", href: site.issues, external: true },
 ];
@@ -154,13 +157,13 @@ export function MenuBar() {
     };
   }, [hintGone]);
 
-  // ⌥1 to ⌥5 jump to the sections, as the Go menu says.
+  // ⌥1 to ⌥6 jump to the sections, as the Go menu says.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-      const n = /^Digit([1-5])$/.exec(e.code);
+      const n = /^Digit([1-6])$/.exec(e.code);
       const row = n && GO[Number(n[1]) - 1];
       if (!row?.href) return;
       e.preventDefault();

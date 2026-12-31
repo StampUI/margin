@@ -99,7 +99,7 @@ const Eye = ({ on, label, onClick }: { on: boolean; label: string; onClick: () =
 );
 
 /** Privacy mode on sample rows: the panel blurs as it comes into view, and the row under the pointer comes back. */
-function Demo() {
+export function PrivacyDemo() {
   const ref = useRef<HTMLDivElement>(null);
   const [all, setAll] = useState(false);
   const [hidden, setHidden] = useState<SectionId[]>([]);
@@ -197,7 +197,7 @@ export function Private() {
             ))}
           </ul>
         </div>
-        <Demo />
+        <PrivacyDemo />
       </div>
     </section>
   );

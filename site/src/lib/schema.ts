@@ -31,6 +31,7 @@ export const appSchema = {
         "Claude Code, Codex and Antigravity quota",
         "End of day summary",
         "Blurs during calls",
+        "Parks half-written text and puts it back",
       ],
       publisher: MAKER,
     },

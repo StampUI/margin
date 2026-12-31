@@ -50,6 +50,8 @@ function reducer(state: State, a: Action): State {
         done: false,
         dueIn: a.parsed.dueIn,
         idleDays: 0,
+        waitingOn: a.parsed.waitingOn,
+        waitIn: a.parsed.waitIn,
       };
       return { ...commit(state, [task, ...state.tasks]), expanded: task.steps.length ? [...state.expanded, id] : state.expanded };
     }

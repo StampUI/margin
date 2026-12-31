@@ -8,6 +8,7 @@ import { Private } from "@/components/Private";
 import { Install } from "@/components/Install";
 import { Finale } from "@/components/Finale";
 import { Waiting } from "@/components/Waiting";
+import { Park } from "@/components/Park";
 import { JsonLd } from "@/components/JsonLd";
 import { appSchema } from "@/lib/schema";
 
@@ -25,6 +26,7 @@ export default function Home() {
         <Story />
         <Resurface />
         <Waiting />
+        <Park />
         <Private />
         <Install />
       </main>

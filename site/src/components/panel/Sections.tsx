@@ -7,7 +7,7 @@ import { IBell, ICalendar, ICheck, IVideo, ProviderMark } from "./icons";
 
 export function Summary() {
   const { state, greeting, today } = usePanel();
-  const open = state.tasks.filter((t) => !t.done).length;
+  const open = state.tasks.filter((t) => !t.done && !t.waitIn).length;
   const meetings = demoAgenda.filter((a) => a.kind === "event").length;
   const day = today ? today.toLocaleDateString("en-US", { weekday: "long" }) : "Thursday";
   const date = today ? today.toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "Dec 31";

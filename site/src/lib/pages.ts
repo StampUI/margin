@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { site } from "@/config";
+import { featuresText } from "./features";
 import { macos } from "./project";
 
 /** The day the other apps' facts were last checked at their own sites. Check again, then change it. */
@@ -20,8 +21,16 @@ export type Doc = {
   faq?: boolean;
 };
 
-/** The reading pages. The text of each one is content/<slug>.md, which also feeds llms-full.txt. */
+/** The reading pages. The text of each one is content/<slug>.md, which also feeds llms-full.txt. Only /features is made from lib/features.ts. */
 export const DOCS: Doc[] = [
+  {
+    slug: "features",
+    title: "Margin for Mac: features and keyboard shortcuts",
+    heading: "Features and shortcuts",
+    description: "Everything Margin for Mac does: quick add, tasks that come back, meetings, AI quota, parking half-written text, privacy blur, and every keyboard shortcut.",
+    lead: "Everything Margin does, when it helps, and the keys for it.",
+    updated: "2026-12-31",
+  },
   {
     slug: "help",
     title: "Margin for Mac help: install, permissions, privacy",
@@ -67,7 +76,7 @@ export const doc = (slug: string) => {
 };
 
 export const text = (slug: string) =>
-  readFileSync(path.join(process.cwd(), "content", `${slug}.md`), "utf8").replaceAll("{{macos}}", macos).replaceAll("{{checked}}", CHECKED).trim();
+  (slug === "features" ? featuresText() : readFileSync(path.join(process.cwd(), "content", `${slug}.md`), "utf8")).replaceAll("{{macos}}", macos).replaceAll("{{checked}}", CHECKED).trim();
 
 /** Links inside the text start with "/". Outside the site they need the domain. */
 export const absolute = (md: string) => md.replaceAll("](/", `](${site.url}/`);

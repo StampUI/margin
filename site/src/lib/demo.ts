@@ -6,6 +6,8 @@ export type Task = {
   done: boolean;
   dueIn: number | null; // days from today, negative is overdue
   idleDays: number; // days since last touched
+  waitingOn?: string;
+  waitIn?: number; // days until it asks again; out of the list until then
 };
 
 let n = 0;
@@ -22,7 +24,7 @@ export const demoTasks: Task[] = [
 
 /** Overdue and due today first, then the one task untouched the longest (7+ days), then the rest. */
 export function resurface(tasks: Task[]): { list: Task[]; risenId: string | null } {
-  const open = tasks.filter((t) => !t.done);
+  const open = tasks.filter((t) => !t.done && !t.waitIn);
   const urgent = open.filter((t) => t.dueIn !== null && t.dueIn <= 0).sort((a, b) => (a.dueIn ?? 0) - (b.dueIn ?? 0));
   const stale = open
     .filter((t) => !urgent.includes(t) && t.idleDays >= 7)
