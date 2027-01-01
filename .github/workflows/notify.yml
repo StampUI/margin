@@ -1,0 +1,56 @@
+name: Notify
+
+# A short message to the maintainers' chat when someone stars, forks or opens an issue, and one summary a day.
+# It reads public numbers only. The app itself sends nothing anywhere.
+on:
+  watch:
+    types: [started]
+  fork:
+  issues:
+    types: [opened]
+  release:
+    types: [published]
+  schedule:
+    - cron: "0 17 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    if: github.repository == 'StampUI/margin'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Send
+        env:
+          TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          WHO: ${{ github.actor }}
+          TITLE: ${{ github.event.issue.title }}
+          LINK: ${{ github.event.issue.html_url || github.event.release.html_url }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          if [ -z "$TOKEN" ] || [ -z "$CHAT" ]; then echo "No chat is set up."; exit 0; fi
+          stars=$(gh api "repos/$REPO" --jq .stargazers_count)
+          case "$EVENT" in
+            watch) text="Margin: new star from $WHO. $stars in total." ;;
+            fork) text="Margin: forked by $WHO." ;;
+            issues) text=$(printf 'Margin: new issue from %s\n%s\n%s' "$WHO" "$TITLE" "$LINK") ;;
+            release) text=$(printf 'Margin: %s is out\n%s' "$TAG" "$LINK") ;;
+            *)
+              disks=$(gh api --paginate "repos/$REPO/releases" --jq '.[].assets[] | select(.name | endswith(".dmg")) | .download_count' | awk '{n+=$1} END {print n+0}')
+              issues=$(gh api "repos/$REPO" --jq .open_issues_count)
+              day=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+              fresh=$(gh api --paginate -H 'Accept: application/vnd.github.star+json' "repos/$REPO/stargazers?per_page=100" --jq '.[].starred_at' | awk -v d="$day" '$0 >= d {n++} END {print n+0}')
+              text=$(printf 'Margin today\nStars: %s (%s new)\nDownloads: %s in total\nOpen issues and pull requests: %s' "$stars" "$fresh" "$disks" "$issues")
+              ;;
+          esac
+          # The token is part of the address, so nothing from curl is printed.
+          curl -fsS -o /dev/null --max-time 15 --data-urlencode "chat_id=$CHAT" --data-urlencode "text=$text" \
+            "https://api.telegram.org/bot$TOKEN/sendMessage" 2>/dev/null || { echo "The message was not sent."; exit 1; }
