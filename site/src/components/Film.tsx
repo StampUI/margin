@@ -13,7 +13,7 @@ export function Film() {
   };
   return (
     <section id="film" aria-labelledby="film-title" className="film relative isolate bg-ink px-5 pt-[calc(var(--menubar-h)+40px)] pb-24 sm:px-10 sm:pb-32">
-      <h2 id="film-title" className="text-center text-[34px] leading-[1.08] font-semibold tracking-[-0.03em] text-balance sm:text-[52px] 3xl:text-[60px]">
+      <h2 id="film-title" className="t-title text-center text-balance">
         Margin in 22 seconds. <span className="text-white/55">Sound on.</span>
       </h2>
       <div className="film-frame relative mx-auto mt-10 sm:mt-12">

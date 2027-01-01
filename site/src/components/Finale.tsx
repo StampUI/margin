@@ -24,7 +24,7 @@ export function Finale() {
       <motion.div aria-hidden className="finale-sky" style={reduce ? undefined : { opacity: light }} />
       <div aria-hidden className="grain absolute inset-0" />
       <div className="relative z-10 flex flex-col items-center px-5 text-center">
-        <h2 id="finale-title" className="text-[42px] leading-[1.04] font-semibold tracking-[-0.035em] text-white sm:text-[clamp(44px,4.7vw,84px)]">
+        <h2 id="finale-title" className="t-big text-white">
           Click the clock. <span className="block text-white/60 md:inline">See your day.</span>
         </h2>
         <a

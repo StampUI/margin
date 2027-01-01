@@ -83,10 +83,10 @@ export function Waiting() {
         </div>
       </div>
       <div className="relative mx-auto mt-14 max-w-[760px] px-5 text-center">
-        <h2 id="waiting-title" className="text-balance text-[34px] leading-[1.08] font-semibold tracking-[-0.03em] sm:text-[52px]">
+        <h2 id="waiting-title" className="t-title text-balance">
           Many agents. <span className="text-white/55">The one that needs you lights up.</span>
         </h2>
-        <p className="mx-auto mt-5 max-w-[470px] text-balance text-[16px] leading-[1.6] text-white/70">
+        <p className="mx-auto mt-3.5 max-w-[470px] text-balance text-[16px] leading-[1.6] text-white/70">
           When Claude Code stops to ask, one click takes you there.
         </p>
       </div>

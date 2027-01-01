@@ -29,12 +29,12 @@ export function Hero() {
       <div aria-hidden className="hero-melt absolute inset-x-0 bottom-0 -z-10" />
 
       <div className="relative mx-auto flex w-full max-w-[1100px] flex-1 flex-col items-center px-5 pt-[calc(var(--menubar-h)+15vh)] pb-16 text-center sm:pt-[calc(var(--menubar-h)+17vh)] lg:mx-0 lg:max-w-none lg:items-start lg:justify-center lg:pt-[var(--menubar-h)] lg:pr-[460px] lg:pb-0 lg:pl-[max(56px,7vw)] lg:text-left 3xl:pr-[520px] 3xl:pl-[8vw]">
-        <h1 className="text-[44px] leading-[1.02] font-semibold tracking-[-0.035em] text-balance text-white sm:text-[68px] lg:text-[clamp(60px,6.4vw,140px)] 3xl:text-[7vw] lg:leading-[1]">
+        <h1 className="t-hero text-balance text-white">
           Click the clock.
           <br />
           <span className="text-white/65">See your day.</span>
         </h1>
-        <p className="mt-6 max-w-[540px] text-[17px] leading-[1.5] text-pretty text-white/90 sm:text-[19px] lg:max-w-[500px] 3xl:mt-8 3xl:max-w-[640px] 3xl:text-[23px]">
+        <p className="mt-6 max-w-[540px] text-[16px] leading-[1.55] text-pretty text-white/85 sm:text-[17px] lg:max-w-[440px] 3xl:max-w-[500px] 3xl:text-[19px]">
           Margin for Mac opens a glass panel from the menu bar clock with your tasks, calendar, AI quota and week. The big things stop slipping.
         </p>
         <div className="mt-9 flex flex-col items-stretch gap-3 sm:flex-row sm:items-center 3xl:mt-11">

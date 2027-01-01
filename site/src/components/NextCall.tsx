@@ -86,10 +86,10 @@ export function NextCall() {
 
       <div className="nc-stage">
         <div className="nc-words">
-          <h2 id="next-call-title" className="text-balance text-[34px] leading-[1.08] font-semibold tracking-[-0.03em] sm:text-[52px] 3xl:text-[60px]">
+          <h2 id="next-call-title" className="t-title text-balance">
             Your next call. <span className="text-white/55">One click.</span>
           </h2>
-          <p className="mt-5 max-w-[400px] text-[16px] leading-[1.6] text-white/70 max-md:mx-auto">A ring fills around the icon, and turns green when the call starts.</p>
+          <p className="mt-3.5 max-w-[400px] text-[16px] leading-[1.6] text-white/70 max-md:mx-auto">A ring fills around the icon, and turns green when the call starts.</p>
         </div>
 
         <div className="nc-panel panel">

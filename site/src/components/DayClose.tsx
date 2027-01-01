@@ -145,7 +145,7 @@ export function DayClose() {
         </div>
 
         <div className="dc-side">
-          <h2 id="day-close-title" className="text-[34px] leading-[1.08] font-semibold tracking-[-0.03em] sm:text-[52px] 3xl:text-[60px]">
+          <h2 id="day-close-title" className="t-title">
             Done today. <span className="block text-white/55">The rest, tomorrow.</span>
           </h2>
           <Week />

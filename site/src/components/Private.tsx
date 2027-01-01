@@ -196,7 +196,7 @@ export function Private() {
     <section id="private" aria-labelledby="private-title" className="relative flex min-h-svh scroll-mt-0 items-center overflow-hidden bg-ink pt-[calc(var(--menubar-h)+20px)] pb-8">
       <div className="private">
         <div className="private-words">
-          <h2 id="private-title" className="text-[34px] leading-[1.08] font-semibold tracking-[-0.03em] sm:text-[52px] 3xl:text-[60px]">
+          <h2 id="private-title" className="t-title">
             Private <span className="text-white/55 lg:block">by design.</span>
           </h2>
           <ul>

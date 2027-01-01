@@ -239,10 +239,10 @@ export function Gather() {
 function Line({ after }: { after?: boolean }) {
   return (
     <div className="gather-line">
-      <h2 id="gather-title" className="text-[40px] leading-[1.04] font-semibold tracking-[-0.035em] text-white sm:text-[clamp(48px,5.6vw,84px)]">
+      <h2 id="gather-title" className="t-big text-white">
         <span className="block">Six windows.</span> <span className="block text-white/60">One clock.</span>
       </h2>
-      <p data-on={after} className="gather-after text-[16px] leading-[1.55] text-white/80 sm:text-[19px]">
+      <p data-on={after} className="gather-after text-[16px] leading-[1.55] text-white/75 sm:text-[17px]">
         Your day, tasks, agents and AI limits, in one panel.
       </p>
     </div>

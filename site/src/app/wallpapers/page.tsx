@@ -30,7 +30,7 @@ export default function Wallpapers() {
         </a>
       </header>
       <main className="mx-auto max-w-[1240px] px-5 pt-[9vh] pb-16 sm:px-10">
-        <h1 className="text-[44px] leading-[1.03] font-semibold tracking-[-0.035em] sm:text-[72px]">Wallpapers</h1>
+        <h1 className="t-big">Wallpapers</h1>
         <p className="mt-3 text-[17px] text-white/65">Six, in 4K. Free.</p>
         <ul className="mt-10 grid gap-x-5 gap-y-10 md:grid-cols-2">
           {WALLPAPERS.map((w, i) => (

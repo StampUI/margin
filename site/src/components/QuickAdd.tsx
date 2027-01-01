@@ -184,10 +184,10 @@ export function QuickAdd() {
     <section ref={root} id="quick-add" aria-labelledby="quick-add-title" className="qa">
       <div aria-hidden className="qa-light" />
       <div className="qa-words">
-        <h2 id="quick-add-title" className="text-balance text-[34px] leading-[1.08] font-semibold tracking-[-0.03em] sm:text-[52px] 3xl:text-[60px]">
+        <h2 id="quick-add-title" className="t-title text-balance">
           One line <span className="text-white/55">becomes a task.</span>
         </h2>
-        <p className="mx-auto mt-5 max-w-[470px] text-balance text-[16px] leading-[1.6] text-white/70">Name it, list the steps, write the day at the end.</p>
+        <p className="mx-auto mt-3.5 max-w-[470px] text-balance text-[16px] leading-[1.6] text-white/70">Name it, list the steps, write the day at the end.</p>
       </div>
 
       <div className="qa-panel panel">

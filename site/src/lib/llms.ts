@@ -4,7 +4,7 @@ import { macos } from "./project";
 
 const intro = `# Margin for Mac
 
-> Margin for Mac is a free, open source (MIT) menu bar app for macOS ${macos} or later. Click the clock in the menu bar and a side panel opens with your tasks, today's calendar, what is left of your Claude Code, Codex and Antigravity limits, and your week. No account, no server, no analytics.
+> Margin for Mac is a free, open source (MIT) menu bar app for macOS ${macos} or later. Click the clock in the menu bar and a side panel opens with your tasks, today's events, a month calendar, what is left of your Claude Code, Codex and Antigravity limits, and your week. No account, no server, no analytics.
 
 - For: people who work on a Mac all day and want tasks, calendar and AI limits in one place, above all if they use coding agents.
 - Install: download ${site.download}, signed and notarized by Apple, for Apple silicon and Intel. Or build it from source with Xcode 16 or later: \`${site.install.join(" && ")}\`

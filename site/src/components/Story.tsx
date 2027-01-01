@@ -50,7 +50,7 @@ const ITEMS: Item[] = [
 
 function Heading() {
   return (
-    <h2 className="text-[34px] leading-[1.08] font-semibold tracking-[-0.03em] text-balance sm:text-[46px] 3xl:text-[60px]">
+    <h2 className="t-title text-balance">
       Five things you check all day. <span className="text-white/55">One click away.</span>
     </h2>
   );
@@ -143,9 +143,9 @@ function Parts({ active, pick, all }: { active: number; pick: (i: number) => voi
           {ITEMS.map((it, i) => (
             <li key={it.key} data-on={i === active} className="border-b border-white/10">
               <button type="button" onClick={() => pick(i)} aria-current={i === active ? "step" : undefined}>
-                <span className="block text-[19px] font-medium tracking-[-0.01em] 3xl:text-[22px]">{it.title}</span>
+                <span className="block text-[17px] font-medium tracking-[-0.01em] 3xl:text-[19px]">{it.title}</span>
                 <span className="tour-line">
-                  <span className="block overflow-hidden text-[16px] leading-[1.5] text-white/75 3xl:text-[18px]"><span className="block pt-1">{it.line}</span></span>
+                  <span className="block overflow-hidden text-[15px] leading-[1.5] text-white/70 3xl:text-[16px]"><span className="block pt-1">{it.line}</span></span>
                 </span>
               </button>
             </li>

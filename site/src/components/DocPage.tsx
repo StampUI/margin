@@ -39,7 +39,7 @@ export function DocPage({ slug, children }: { slug: string; children?: React.Rea
       <main id="main" tabIndex={-1} className={`mx-auto px-5 pb-16 outline-none sm:px-10 ${children ? "max-w-[1240px] pt-[6vh]" : "max-w-[760px] pt-[9vh]"}`}>
         {children ?? (
           <>
-            <h1 className="text-[34px] leading-[1.1] font-semibold tracking-[-0.03em] text-balance sm:text-[44px]">{d.heading}</h1>
+            <h1 className="t-title text-balance">{d.heading}</h1>
             <p className="mt-4 text-[17px] leading-[1.6] text-pretty text-white/65">{d.lead}</p>
             <Prose md={text(slug)} />
           </>

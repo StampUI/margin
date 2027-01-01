@@ -29,7 +29,7 @@ export const DOCS: Doc[] = [
     heading: "Features and shortcuts",
     description: "Everything Margin for Mac does: quick add, tasks that come back, meetings, AI quota, parking half-written text, privacy blur, and every keyboard shortcut.",
     lead: "Everything Margin does, when it helps, and the keys for it.",
-    updated: "2026-12-31",
+    updated: "2027-01-01",
   },
   {
     slug: "help",
@@ -37,7 +37,7 @@ export const DOCS: Doc[] = [
     heading: "Help",
     description: "How to install and remove Margin for Mac, which permissions it asks for, what it reads on your Mac, and what to do if the clock still opens Notification Center.",
     lead: "What Margin is, how to install it, what it reads, and how to remove it.",
-    updated: "2026-12-31",
+    updated: "2027-01-01",
     faq: true,
   },
   {
@@ -46,7 +46,7 @@ export const DOCS: Doc[] = [
     heading: "Claude Code and Codex quota on your Mac",
     description: "Check your Claude Code and Codex limits by hand or in one panel behind the menu bar clock: percent left, reset time, and whether you will run out first.",
     lead: "How to see what is left of your limits, with or without Margin, and how Margin reads them.",
-    updated: "2026-12-31",
+    updated: "2027-01-01",
   },
   {
     slug: "end-of-day",

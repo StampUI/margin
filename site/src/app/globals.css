@@ -20,6 +20,12 @@
   --menubar-h: 30px;
 }
 
+/* Three sizes of headline for the whole site. Calm on purpose: the panel is the loud part. */
+.t-hero, .t-big, .t-title { font-weight: 600; letter-spacing: -0.022em; line-height: 1.1; }
+.t-hero { font-size: clamp(36px, 3.6vw, 64px); letter-spacing: -0.026em; line-height: 1.07; }
+.t-big { font-size: clamp(30px, 2.9vw, 52px); }
+.t-title { font-size: clamp(27px, 2.4vw, 44px); line-height: 1.14; }
+
 html {
   background: var(--color-ink);
   color: #fff;
@@ -452,9 +458,9 @@ textarea:focus-visible {
 }
 
 /* Five things (Story.tsx). The part in question stands alone, half again as large as in the app; the next one takes its place. */
-.tour { --part: 1.5; display: grid; grid-template-columns: minmax(0, 1fr) calc(380px * var(--part)); align-items: center; gap: clamp(48px, 7vw, 120px); width: 100%; max-width: 1240px; height: 100%; margin-inline: auto; padding-inline: 40px; }
-@media (max-width: 1360px), (max-height: 780px) { .tour { --part: 1.3; } }
-@media (min-width: 1700px) and (min-height: 1000px) { .tour { --part: 1.8; max-width: 1480px; } }
+.tour { --part: 1.28; display: grid; grid-template-columns: minmax(0, 1fr) calc(380px * var(--part)); align-items: center; gap: clamp(48px, 7vw, 120px); width: 100%; max-width: 1240px; height: 100%; margin-inline: auto; padding-inline: 40px; }
+@media (max-width: 1360px), (max-height: 780px) { .tour { --part: 1.18; } }
+@media (min-width: 1700px) and (min-height: 1000px) { .tour { --part: 1.45; max-width: 1380px; } }
 .tour-list button { display: block; width: 100%; padding-block: 13px; border-radius: 10px; text-align: left; color: rgba(255, 255, 255, 0.5); transition: color 0.2s; }
 .tour-list button:hover, .tour-list li[data-on="true"] button { color: #fff; }
 .tour-line { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 0.4s var(--ease-out-soft), opacity 0.3s; }
@@ -474,13 +480,13 @@ textarea:focus-visible {
 .tour-row::-webkit-scrollbar { display: none; }
 .tour-row > li { flex: none; width: min(350px, calc(100vw - 40px)); scroll-snap-align: center; }
 .tour-row .tour-card { width: 100%; zoom: 1; }
-@media (min-width: 640px) { .tour-row > li { width: 456px; } .tour-row .tour-card { width: 380px; zoom: 1.2; } }
+@media (min-width: 640px) { .tour-row > li { width: 456px; } .tour-row .tour-card { width: 380px; zoom: 1.1; } }
 .tour-tabs { display: flex; justify-content: space-between; max-width: 390px; margin-inline: auto; padding-inline: 14px; }
 .tour-tabs button { padding: 10px 6px; border-radius: 8px; font-size: 14px; font-weight: 500; white-space: nowrap; color: rgba(255, 255, 255, 0.55); transition: color 0.2s; }
 .tour-tabs button[aria-current] { color: #fff; }
 
 /* The tunnel (Resurface.tsx): sheets of glass, one behind another, fading into the fog. */
-.tunnel { --sheet-w: min(860px, 52vw, 84vh); position: absolute; inset: 0; -webkit-mask: linear-gradient(#000 84%, transparent); mask: linear-gradient(#000 84%, transparent); }
+.tunnel { --sheet-w: min(680px, 42vw, 70vh); position: absolute; inset: 0; -webkit-mask: linear-gradient(#000 84%, transparent); mask: linear-gradient(#000 84%, transparent); }
 @media (max-width: 767px) { .tunnel { --sheet-w: min(84vw, 360px); } }
 .sheet {
   --w: var(--sheet-w);
@@ -496,7 +502,7 @@ textarea:focus-visible {
   will-change: transform, opacity;
 }
 /* Laid out at its final size, so it never has to be enlarged. */
-.sheet[data-halo] { --w: calc(var(--sheet-w) * 1.24); --rise: 0; }
+.sheet[data-halo] { --w: calc(var(--sheet-w) * 1.14); --rise: 0; }
 
 .sheet > span { position: absolute; inset: 0; border-radius: inherit; }
 .sheet > :is(.sheet-face, .sheet-lit, .sheet-spill) {
@@ -595,9 +601,9 @@ textarea:focus-visible {
 }
 
 /* Private (Private.tsx): a call window, and the panel in front of it. */
-.private { --zoom: 1.26; position: relative; display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); align-items: center; gap: clamp(40px, 5vw, 84px); width: 100%; max-width: 1320px; margin-inline: auto; padding-inline: 40px; }
+.private { --zoom: 1.12; position: relative; display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); align-items: center; gap: clamp(40px, 5vw, 84px); width: 100%; max-width: 1320px; margin-inline: auto; padding-inline: 40px; }
 @media (max-height: 860px) { .private { --zoom: 1.08; } }
-@media (min-width: 1700px) and (min-height: 1000px) { .private { --zoom: 1.5; max-width: 1560px; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); } }
+@media (min-width: 1700px) and (min-height: 1000px) { .private { --zoom: 1.28; max-width: 1440px; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); } }
 .private-words ul { display: grid; gap: 18px; margin-top: 34px; font-size: 17px; line-height: 1.45; color: rgba(255, 255, 255, 0.85); }
 .private-words li { display: flex; gap: 14px; }
 .private-stage { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) calc(330px * var(--zoom)); align-items: center; isolation: isolate; }
@@ -819,9 +825,9 @@ textarea:focus + .park-caret { visibility: hidden; }
 
 /* /features (Features.tsx): one picture per screen, then a short list, the daily keys and three folds. */
 .features { isolation: isolate; }
-.features h1, .features h2 { font-weight: 500; letter-spacing: -0.035em; line-height: 1.06; text-wrap: balance; }
-.features h1 { font-size: clamp(38px, 5.2vw, 68px); }
-.features h2 { font-size: clamp(32px, 4.1vw, 58px); }
+.features h1, .features h2 { font-weight: 600; letter-spacing: -0.022em; line-height: 1.12; text-wrap: balance; }
+.features h1 { font-size: clamp(32px, 3.2vw, 46px); }
+.features h2 { font-size: clamp(27px, 2.6vw, 38px); }
 .moment { display: grid; align-content: center; justify-items: center; gap: 48px; min-height: min(62svh, 620px); padding-block: 56px; }
 .moment[data-first] { min-height: 0; padding-block: 0 72px; gap: 44px; }
 .moment-words { max-width: 940px; text-align: center; }

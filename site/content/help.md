@@ -71,7 +71,7 @@ None of them is needed to start. Each one has its own Allow button.
 | Permission | What it is for | Without it |
 | --- | --- | --- |
 | Accessibility | Taking the click on the clock, and parking text | Open Margin with the shortcut or by hovering |
-| Calendars | Today's events | Today shows no events |
+| Calendars | Events in Today and Calendar | Today shows no events, Calendar only your tasks |
 | Reminders | Due reminders, and the iPhone sync | Tasks still work |
 | Notifications | Telling you when an agent or a focus timer is done | No banner |
 

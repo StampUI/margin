@@ -51,6 +51,7 @@ export const GROUPS: Group[] = [
     features: [
       { name: "The day in one sentence", text: "The first line says how many meetings and tasks are left, and what starts within the hour." },
       { name: "Today", text: "Events from Apple Calendar and reminders that are due. When today is over, you see tomorrow.", needs: ["Calendars", "Reminders"] },
+      { name: "Calendar", text: "The month in the panel. Dots are events in their calendar's color, a gray dot is a task due that day. Click a day to see what is on it.", needs: ["Calendars"], small: { name: "Calendar", text: "The month. Click a day." } },
       { name: "Join", text: "Open the next Zoom, Meet, Teams or Webex call from its row, or with Cmd+J.", needs: ["Calendars"] },
       { name: "Meeting ring", text: "In the 15 minutes before a meeting, a thin ring fills around the menu bar icon. It closes in green when the meeting starts.", needs: ["Calendars"] },
       { name: "Day close", text: "From 17:00, with no meetings left, the first line says what you got done. One click moves the rest to tomorrow. [More on this](/end-of-day)", small: { name: "Day close", text: "One click moves leftovers to tomorrow.", href: "/end-of-day" } },
@@ -121,7 +122,7 @@ export const SMALL = GROUPS.flatMap((g) => g.features.flatMap((f) => f.small ?? 
 /** What each permission is for. None is needed to start. */
 export const PERMISSIONS: Record<Permission, string> = {
   Accessibility: "for the clock click and parking text",
-  Calendars: "for today's events",
+  Calendars: "for your events",
   Reminders: "for due reminders and the iPhone sync",
   Notifications: "for when an agent or a focus timer is done",
 };

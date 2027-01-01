@@ -32,7 +32,7 @@ const NEWER = 4;
 const LAND0 = 0.03, LAND_STEP = 0.095, LAND_DUR = 0.09;
 const LIGHT = [0.44, 0.54] as const, RISE = [0.5, 0.82] as const, SWAP = 0.5;
 /** Halo is laid out this much larger than the others, the size it has at the end. */
-const BIG = 1.24, BIG_PHONE = 1.07;
+const BIG = 1.14, BIG_PHONE = 1.07;
 const EYE = 900, GAP = 230;
 
 const ease = (t: number) => t * t * (3 - 2 * t);
@@ -86,7 +86,7 @@ export function Resurface() {
   );
 }
 
-const TYPE = "text-center text-[34px] leading-[1.06] font-semibold tracking-[-0.035em] text-balance sm:text-[clamp(44px,4.6vw,68px)]";
+const TYPE = "t-big text-center text-balance";
 
 /** All sheets, moved by one function that writes straight to the page. */
 function useSheets() {

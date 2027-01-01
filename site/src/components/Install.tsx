@@ -39,7 +39,7 @@ export function Install() {
     <section id="source" aria-labelledby="source-title" className="relative flex min-h-[88svh] scroll-mt-0 items-center overflow-hidden bg-ink px-5 py-20 sm:px-10">
       <div aria-hidden className="absolute inset-0 bg-[radial-gradient(42%_38%_at_50%_52%,rgba(66,133,214,.13),transparent)]" />
       <div className="relative mx-auto flex w-full max-w-[760px] flex-col items-center text-center">
-        <h2 id="source-title" className="text-[34px] leading-[1.08] font-semibold tracking-[-0.03em] sm:text-[52px]">
+        <h2 id="source-title" className="t-title">
           Open source. <span className="inline-block text-white/55">MIT licensed.</span>
         </h2>
         <p className="mt-5 max-w-[520px] text-[17px] leading-[1.6] text-balance text-white/75">Read the code, change it, make it yours.</p>

@@ -61,7 +61,7 @@ export function Quota() {
       <div aria-hidden className="qu-light" />
       <div className="qu-in">
         <div className="qu-words">
-          <h2 id="quota-title" className="text-balance text-[34px] leading-[1.08] font-semibold tracking-[-0.03em] sm:text-[52px] 3xl:text-[60px]">
+          <h2 id="quota-title" className="t-title text-balance">
             Know before <span className="text-white/55">you run out.</span>
           </h2>
           <p className="max-w-[350px] text-[16px] leading-[1.6] text-white/70">Fall behind the bright tick, and the row says when it runs out.</p>

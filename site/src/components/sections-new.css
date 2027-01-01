@@ -1,9 +1,9 @@
 /* Four sections: QuickAdd (qa-), NextCall (nc-), Quota (qu-), DayClose (dc-).
    Everything inside a panel is measured in --u, one point of the real app, so the interface keeps its own proportions at every size. */
 .qa, .nc, .qu, .dc {
-  --u: clamp(1.28px, min(0.115vw, 0.185svh), 2px);
+  --u: clamp(1.12px, min(0.094vw, 0.152svh), 1.7px);
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --w: max(1200px, var(--u) * 725);
+  --w: max(1080px, var(--u) * 725);
   position: relative;
   display: grid;
   align-content: center;
@@ -80,7 +80,7 @@
 .qa-steps [data-done] { color: rgba(255, 255, 255, 0.48); text-decoration: line-through; }
 
 /* 2. The last quarter of an hour before a call. */
-.nc { --m: clamp(1.7px, min(0.168vw, 0.27svh), 3px); gap: 0; padding-inline: 0; }
+.nc { --m: clamp(1.4px, min(0.13vw, 0.21svh), 2.3px); gap: 0; padding-inline: 0; }
 .nc-light { background: radial-gradient(44% 46% at 74% 40%, rgba(96, 156, 240, 0.62), rgba(44, 88, 172, 0.28) 54%, transparent 84%), radial-gradient(40% 40% at 18% 66%, rgba(66, 108, 196, 0.3), transparent 78%); transition: opacity 0.7s; }
 .nc-light-live { opacity: 0; background: radial-gradient(38% 40% at 70% 32%, rgba(48, 209, 120, 0.2), rgba(40, 140, 120, 0.07) 56%, transparent 84%); }
 .nc[data-live] .nc-light-live { opacity: 1; }
