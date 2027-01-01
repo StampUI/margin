@@ -40,7 +40,7 @@ final class AppModel: ObservableObject {
 
     /// A new day began, the time zone changed, or the Mac woke up.
     func dayChanged() {
-        if !Env.headless { calendar.reload() }
+        if !Env.headless { calendar.resetMonth(); calendar.reload() }
         tasks.beginTurn()
         sessions.refresh()
         today = Date()

@@ -34,6 +34,7 @@ Clicking the menu bar clock normally opens Notification Center. Margin opens its
 - **Agents waiting for you.** When a Claude Code session in any app stops to ask something, its folder shows on top of the panel and the menu bar icon turns orange. Click it to go there.
 - **Focus timer** on right-click, 25 minutes by default. Undo with Cmd+Z.
 - **Today.** Apple Calendar events and due Apple Reminders. A Join button for Zoom, Meet, Teams and Webex links, or Cmd+J. After the day ends, tomorrow.
+- **Calendar.** The month at a glance. Dots are events in their calendar's color, a gray dot is a task due that day. Click a day to list it, and turn months with the arrows.
 - **Meeting ring.** In the 15 minutes before a meeting, a thin ring fills around the Margin icon in the menu bar. It closes in green when the meeting starts, then goes away. No text, no blinking. An agent waiting for you (orange) comes first.
 - **Light.** The glass is lit from inside and follows the time of day.
 - **AI accounts.** Every signed-in Claude Code account, Codex and Antigravity, with quota left and reset time. A brighter tick on the bar shows where an even pace would be now. If a quota (5-hour, daily or weekly) will run out early at your current pace, it says when. Readings older than 30 minutes are dimmed.
@@ -108,7 +109,7 @@ On first launch, one window explains the clock click and the two shortcuts. Each
 | Permission | Why | Optional |
 | --- | --- | --- |
 | Accessibility | To take over the clock click, and to park text | Yes. Hover and the panel shortcut need none |
-| Calendars | Events in Today | Yes |
+| Calendars | Events in Today and Calendar | Yes |
 | Reminders | Due reminders in Today, and tasks on your iPhone | Yes |
 | Notifications | When an agent finishes | Yes |
 

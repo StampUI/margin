@@ -20,10 +20,16 @@ final class CalendarStore: ObservableObject {
     /// True when `events` belong to tomorrow because today is over.
     @Published private(set) var showsTomorrow = false
     @Published private(set) var needsAccess = false
+    /// The month on screen, and what is on each of its days.
+    @Published private(set) var month = MonthGrid(containing: isDemo ? Demo.now : Date())
+    @Published private(set) var days: [Date: [AgendaItem]] = [:]
+    /// The day whose events are listed under the month.
+    @Published var day: Date?
+    private var loading: Task<Void, Never>?
     let store = EKEventStore()
 
     init() {
-        if isDemo { events = Demo.events; return }
+        if isDemo { events = Demo.events; loadMonth(); return }
         // Headless measurements never touch the calendar or ask for access.
         if Env.headless { return }
         NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: store, queue: .main) { [weak self] _ in
@@ -57,6 +63,7 @@ final class CalendarStore: ObservableObject {
             showsTomorrow = left.isEmpty
             events = left.isEmpty ? fetch(tomorrow, dayAfter) : left
         }
+        loadMonth()
         guard EKEventStore.authorizationStatus(for: .reminder) == .fullAccess else { return }
         let ours = Preferences.shared.syncReminders ? [Preferences.shared.remindersList] : []
         store.fetchReminders(matching: store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: tomorrow, calendars: nil)) { found in
@@ -69,7 +76,49 @@ final class CalendarStore: ObservableObject {
         }
     }
 
-    private func fetch(_ from: Date, _ to: Date) -> [AgendaItem] {
+    // MARK: The month
+
+    func show(_ date: Date) {
+        let next = MonthGrid(containing: date)
+        guard next != month else { return }
+        month = next
+        loadMonth()
+    }
+
+    /// Lists a day, and turns to its month. The same day again closes the list.
+    func pick(_ date: Date) {
+        day = day == date ? nil : date
+        show(date)
+    }
+
+    /// The panel closed: next time it opens on this month again.
+    func resetMonth() {
+        if day != nil { day = nil }
+        show(Date())
+    }
+
+    /// Six weeks of events can take a moment, so they are read away from the main thread. Days already known stay until then.
+    private func loadMonth() {
+        let grid = month, range = grid.first...grid.last
+        if isDemo { days = Self.byDay(Demo.month, range); return }
+        guard !Env.headless, !needsAccess, Preferences.shared.visible.contains(.calendar),
+              let end = Calendar.current.date(byAdding: .day, value: 1, to: grid.last) else { if !days.isEmpty { days = [:] }; return }
+        loading?.cancel()
+        loading = Task {
+            let found = await Task.detached(priority: .userInitiated) { [store] in Self.byDay(Self.fetch(store, grid.first, end), range) }.value
+            if !Task.isCancelled { days = found }
+        }
+    }
+
+    private nonisolated static func byDay(_ items: [AgendaItem], _ range: ClosedRange<Date>) -> [Date: [AgendaItem]] {
+        items.reduce(into: [:]) { days, item in
+            for day in MonthGrid.days(from: item.start, to: item.end, within: range) { days[day, default: []].append(item) }
+        }
+    }
+
+    private func fetch(_ from: Date, _ to: Date) -> [AgendaItem] { Self.fetch(store, from, to) }
+
+    private nonisolated static func fetch(_ store: EKEventStore, _ from: Date, _ to: Date) -> [AgendaItem] {
         store.events(matching: store.predicateForEvents(withStart: from, end: to, calendars: nil))
             .filter { event in event.status != .canceled && event.attendees?.first { $0.isCurrentUser }?.participantStatus != .declined }
             .sorted { ($0.isAllDay ? 0 : 1, $0.startDate) < ($1.isAllDay ? 0 : 1, $1.startDate) }

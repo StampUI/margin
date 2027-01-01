@@ -44,30 +44,33 @@ struct TodayView: View {
     }
 }
 
-private struct EventRow: View {
+struct EventRow: View {
     var item: AgendaItem
     var store: CalendarStore
-    var tomorrow: Bool
+    var tomorrow = false
+    /// In the month: the day the row is listed under. An event can have begun before it and end after it.
+    var day: Date?
     var joinKey = false
     @State private var hovering = false
     @Environment(\.navSelected) private var selected
 
     var body: some View {
-        let wait = item.start.timeIntervalSinceNow, live = !item.allDay && wait <= 0, soon = !item.allDay && wait < 900
+        let wait = item.start.timeIntervalSinceNow, over = item.end.timeIntervalSinceNow <= 0, live = !item.allDay && wait <= 0 && !over, soon = !item.allDay && wait < 900 && !over
+        let link = tomorrow || over ? nil : item.link
         HStack(spacing: 6) {
             Capsule().fill(Color(nsColor: item.color)).frame(width: 3, height: 16).frame(width: 22)
             Text(item.title).font(.system(size: 13, weight: .medium)).lineLimit(1)
             Spacer(minLength: 6)
-            if let link = item.link, !tomorrow, soon || hovering || selected {
+            if let link, soon || hovering || selected {
                 Button { NSWorkspace.shared.open(link) } label: {
                     Text("Join").font(.system(size: 11, weight: .semibold)).foregroundStyle(Ink.inverse).padding(.horizontal, 9).frame(height: 20).background(Capsule().fill(Ink.primary))
                 }
                 .buttonStyle(.plain)
                 .background(alignment: .leading) { joinCap }
             }
-            Text(item.allDay ? "All day" : live ? "Now" : item.start.formatted(date: .omitted, time: .shortened))
+            Text(when(live: live))
                 .font(.system(size: 11.5)).monospacedDigit().foregroundStyle(live ? Ink.green : Ink.tertiary)
-                .background(alignment: .leading) { if item.link == nil || tomorrow || !(soon || hovering || selected) { joinCap } }
+                .background(alignment: .leading) { if link == nil || !(soon || hovering || selected) { joinCap } }
         }
         .padding(.leading, 6).padding(.trailing, 8).frame(height: 32).hoverRow()
         .onHover { hovering = $0 }
@@ -82,8 +85,18 @@ private struct EventRow: View {
         if joinKey { Color.clear.frame(width: 0, height: 20).keyHint("⌘J", alignment: .trailing).offset(x: -6) }
     }
 
+    private func when(live: Bool) -> String {
+        if item.allDay { return "All day" }
+        if let day, item.start < day {
+            let next = Calendar.current.date(byAdding: .day, value: 1, to: day) ?? day
+            return item.end >= next ? "All day" : "Until " + item.end.formatted(date: .omitted, time: .shortened)
+        }
+        return live ? "Now" : item.start.formatted(date: .omitted, time: .shortened)
+    }
+
     private func label(live: Bool) -> String {
-        let when = item.allDay ? "all day" : live ? "on now" : "at " + item.start.formatted(date: .omitted, time: .shortened)
+        let time = when(live: live)
+        let when = time == "All day" ? "all day" : time == "Now" ? "on now" : time.hasPrefix("Until") ? time.lowercased() : "at " + time
         return "\(item.title), \(tomorrow ? "tomorrow " : "")\(when)\(item.link != nil && !tomorrow ? ", has a call link" : "")"
     }
 }

@@ -4,6 +4,10 @@ All notable changes go here. The format follows [Keep a Changelog](https://keepa
 
 ## [Unreleased]
 
+### Added
+
+- Calendar: the month in the panel. Dots show events in their calendar's color, a gray dot is a task due that day. Click a day to see what is on it, and use the arrows to turn the month. It follows your first day of the week, works from the keyboard and blurs with Today and Tasks. Hide or move it in Settings like any section.
+
 ## [0.1.2] - 2027-01-01
 
 ### Changed

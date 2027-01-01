@@ -65,6 +65,22 @@ enum Demo {
         AgendaItem(id: "b", title: "Call with Halo", start: at(75), end: at(105), color: .systemOrange),
     ]
 
+    /// A month with some weight to it. Weekends stay quiet.
+    static let month: [AgendaItem] = {
+        let calendar = Calendar.current, today = calendar.startOfDay(for: now)
+        func item(_ day: Int, _ hour: Double, _ hours: Double, _ title: String, _ color: NSColor, allDay: Bool = false) -> AgendaItem? {
+            guard let date = calendar.date(byAdding: .day, value: day, to: today), allDay || !calendar.isDateInWeekend(date) else { return nil }
+            let start = date.addingTimeInterval(hour * 3_600)
+            return AgendaItem(id: "m\(day)\(title)", title: title, start: start, end: start.addingTimeInterval(hours * 3_600), allDay: allDay, color: color)
+        }
+        let planned = (-5...5).flatMap { week in [
+            item(week * 7 + 1, 10, 0.5, "Weekly planning", .systemPurple), item(week * 7 + 1, 14, 1, "Call with Halo", .systemOrange),
+            item(week * 7 + 4, 16, 1, "Design review", .systemPurple), week % 2 == 0 ? item(week * 7 + 3, 9.5, 0.75, "Dentist", .systemTeal) : nil,
+        ] }
+        return (events + planned + [item(8, 0, 72, "Studio week", .systemGreen, allDay: true)]).compactMap { $0 }
+            .sorted { ($0.allDay ? 0 : 1, $0.start) < ($1.allDay ? 0 : 1, $1.start) }
+    }()
+
     static func pattern(_ scale: Double) -> WeekGrid {
         var grid = WeekGrid(), seed: UInt64 = scale > 100 ? 11 : 4
         for day in 0..<7 {
@@ -122,6 +138,9 @@ enum Snapshot {
         if ProcessInfo.processInfo.environment["MARGIN_PROBLEM"] == "1" { DiskStatus.shared.problem = "Margin could not save your tasks. Is the disk full?" }
         // MARGIN_TRUST=ask or lost shows the card about Accessibility.
         if let trust = ProcessInfo.processInfo.environment["MARGIN_TRUST"] { model.needsTrust = true; model.lostTrust = trust == "lost" }
+        // MARGIN_DAY=1 lists tomorrow under the month.
+        if let day = ProcessInfo.processInfo.environment["MARGIN_DAY"].flatMap(Int.init),
+           let date = Calendar.current.date(byAdding: .day, value: day, to: Calendar.current.startOfDay(for: Demo.now)) { model.calendar.pick(date) }
         // MARGIN_UPDATE=0.2.0 shows the line for a new version.
         if let version = ProcessInfo.processInfo.environment["MARGIN_UPDATE"] { Updates.shared.show(demo: version) }
         // MARGIN_THEME=light draws the light panel.

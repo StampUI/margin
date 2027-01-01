@@ -3,12 +3,13 @@ import MarginCore
 import ServiceManagement
 
 enum PanelSection: String, CaseIterable, Codable, Identifiable {
-    case tasks, today, accounts, activity
+    case tasks, today, calendar, accounts, activity
     var id: String { rawValue }
     var title: String {
         switch self {
         case .tasks: "Tasks"
         case .today: "Today"
+        case .calendar: "Calendar"
         case .accounts: "AI accounts"
         case .activity: "Activity"
         }
@@ -16,7 +17,8 @@ enum PanelSection: String, CaseIterable, Codable, Identifiable {
     var symbol: String {
         switch self {
         case .tasks: "checkmark.circle"
-        case .today: "calendar"
+        case .today: "sun.max"
+        case .calendar: "calendar"
         case .accounts: "sparkle"
         case .activity: "square.grid.3x3"
         }
@@ -92,7 +94,12 @@ final class Preferences: ObservableObject {
         let fullName = isDemo ? "Alex" : NSFullUserName()
         name = store.string(forKey: "name") ?? fullName.split(separator: " ").first.map(String.init) ?? ""
         let saved = (store.stringArray(forKey: "order") ?? []).compactMap(PanelSection.init)
-        order = saved + PanelSection.allCases.filter { !saved.contains($0) }
+        // A section that is new in this version goes after the one it follows by default, not to the end.
+        order = PanelSection.allCases.enumerated().reduce(into: saved) { order, entry in
+            guard !order.contains(entry.element) else { return }
+            let before = entry.offset > 0 ? order.firstIndex(of: PanelSection.allCases[entry.offset - 1]) : nil
+            order.insert(entry.element, at: before.map { $0 + 1 } ?? (entry.offset == 0 ? 0 : order.endIndex))
+        }
         hidden = Set((store.stringArray(forKey: "hidden") ?? []).compactMap(PanelSection.init))
     }
 

@@ -27,6 +27,7 @@ struct PanelView: View {
                             Group { switch section {
                             case .tasks: TasksView(model: model, store: model.tasks, focus: model.focus)
                             case .today: TodayView(store: model.calendar, live: model.isOpen)
+                            case .calendar: MonthView(store: model.calendar, tasks: model.tasks, live: model.isOpen)
                             case .accounts: AccountsView(store: model.usage, agent: model.agent)
                             case .activity: ActivityView(store: model.activity)
                             } }
